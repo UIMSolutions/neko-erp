@@ -6,10 +6,10 @@ struct Customer {
     private string _id, _name, _organization;
     private string _kind, _role, _number, _status;
     private long _version;
-    this(string id, string name, string organization = "", string kind="organization", string role="customer", long revision=1, string number="", string status="active") {
-        if(!["person","organization"].canFind(kind) || !["customer","supplier","both","prospect"].canFind(role) || revision<1 || name.canFind('\0')) throw new InvalidCustomer("invalid_partner");
+    this(string id, string name, string organization = "", string kind="organization", string role="customer", long version=1, string number="", string status="active") {
+        if(!["person","organization"].canFind(kind) || !["customer","supplier","both","prospect"].canFind(role) || version<1 || name.canFind('\0')) throw new InvalidCustomer("invalid_partner");
         if(!["active","inactive","archived"].canFind(status)) throw new InvalidCustomer("invalid_status");
-        _status=status; _number=number; _kind=kind; _role=role; _version=revision;
+        _status=status; _number=number; _kind=kind; _role=role; _version=version;
         _organization = organization;
         if (!id.length || !name.strip.length || name.length > 200)
             throw new InvalidCustomer("Name required (max. 200 UTF-8 bytes)");
@@ -19,7 +19,7 @@ struct Customer {
     @property string number() const { return _number; }
     @property string kind() const { return _kind; }
     @property string role() const { return _role; }
-    @property long revision() const { return _version; }
+    @property long version() const { return _version; }
     @property string organization() const { return _organization; }
     @property string id() const { return _id; }
     @property string name() const { return _name; }

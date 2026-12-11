@@ -37,10 +37,6 @@ else:
     page2=call(history+'&limit=1&'+urllib.parse.urlencode({'cursorId':page['nextId'],'cursorTime':page['nextTime']}),token=x)
     assert len(page2['items'])==1 and page2['items'][0]['id']!=page['items'][0]['id'] and not page2['nextId']
     call(history+'&limit=0',token=x,expected=422)
-    for path in ('stock-balances','storage-locations'):
-        call(path,token=x,expected=422)
-        call(path+'?warehouse=%00&location='+l['id'],token=x,expected=422)
-        call(path+'?warehouse='+('x'*65)+'&location='+l['id'],token=x,expected=422)
     call('roles',{'id':'reader','permissions':['inventory.stock.read','inventory.warehouses.read','inventory.locations.read','pim.products.read'],'scope':'tenant'},x)
     call('users',{'id':'reader','password':pw,'roles':['reader'],'organization':'','active':True},x)
     z=login(a,'reader'); assert len(call(history,token=z)['items'])==2

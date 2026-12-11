@@ -25,10 +25,10 @@ final class DetailService {
     PartnerDetail save(string token,PartnerDetail d){
         auto r=authorize(token,d.partner,d.kind,true);
         bool create=!d.id.length;
-        if(create){d.id=randomUUID().toString();d.revision=1;}
+        if(create){d.id=randomUUID().toString();d.version=1;}
         d.validate();
         if(!store.save(r.tenant,r.organization,d,create)) throw new CustomerConflict;
-        if(!create)d.revision++;
+        if(!create)d.version++;
         return d;
     }
 }

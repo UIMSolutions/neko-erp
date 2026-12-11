@@ -4,9 +4,9 @@ import std.algorithm : canFind;
 class InvalidSupplier : Exception { this(){super("invalid_supplier");} }
 struct Supplier {
  string id, product, partner, sku;
- long leadDays, minimum, revision;
+ long leadDays, minimum, version;
  void validate() const {
-  if(id.length>64||!product.length||product.length>64||!partner.length||partner.length>64||!sku.strip.length||sku.length>100||leadDays<0||leadDays>3650||minimum<1||minimum>1000000000||revision<0||revision==long.max)throw new InvalidSupplier;
+  if(id.length>64||!product.length||product.length>64||!partner.length||partner.length>64||!sku.strip.length||sku.length>100||leadDays<0||leadDays>3650||minimum<1||minimum>1000000000||version<0||version==long.max)throw new InvalidSupplier;
   foreach(s;[id,product,partner,sku])if(s.canFind('\0'))throw new InvalidSupplier;
  }
 }

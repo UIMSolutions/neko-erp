@@ -31,13 +31,13 @@ final class PostgresCustomers : CustomerRepository {
             events.append(IntegrationEvent(randomUUID().toString(),tenant,"crm.customer.created.v1",JSONValue(["id":c.id,"organization":c.organization,"actor":actor]).toString()));
             db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,actor,"crm.customer.created","business","committed",correlation,to!string(Clock.currTime.toUnixTime())]);
         });
-        return Customer(c.id,c.name,c.organization,c.kind,c.role,c.revision,number);
+        return Customer(c.id,c.name,c.organization,c.kind,c.role,c.version,number);
     }
     bool update(string tenant, Customer c, string actor, string correlation) {
         enforce(tenant.length && actor.length && correlation.length,"authenticated_write_context_required");
         bool changed;
         db.transaction({
-            changed=db.scopedQuery(tenant,"UPDATE crm_customers SET name=$1,partner_kind=$2,partner_role=$3,version=version+1,status=$8 WHERE tenant=$4 AND id=$5 AND organization=$6 AND version=$7 RETURNING version",[c.name,c.kind,c.role,tenant,c.id,c.organization,to!string(c.revision),c.status]).length==1;
+            changed=db.scopedQuery(tenant,"UPDATE crm_customers SET name=$1,partner_kind=$2,partner_role=$3,version=version+1,status=$8 WHERE tenant=$4 AND id=$5 AND organization=$6 AND version=$7 RETURNING version",[c.name,c.kind,c.role,tenant,c.id,c.organization,to!string(c.version),c.status]).length==1;
             if(changed) db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,actor,"crm.customer.updated","business","committed",correlation,to!string(Clock.currTime.toUnixTime())]);
         });
         return changed;

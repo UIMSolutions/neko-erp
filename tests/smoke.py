@@ -5,7 +5,7 @@ pw=os.environ['NEKO_ADMIN_PASSWORD']
 def call(path, body=None, token=None, expected=200):
     req=urllib.request.Request(base+path, data=None if body is None else json.dumps(body).encode(),headers={'Content-Type':'application/json', **({'Authorization':'Bearer '+token} if token else {})})
     try:
-        with urllib.request.urlopen(req,timeout=20) as r: status,data=r.status,json.load(r)
+        with urllib.request.urlopen(req) as r: status,data=r.status,json.load(r)
     except urllib.error.HTTPError as e: status,data=e.code,json.load(e)
     assert status==expected,(path,status,data)
     return data

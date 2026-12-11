@@ -16,18 +16,18 @@ final class PostgresOrders : OrderStore {
  SalesOrder[] list(AccessFilter f){SalesOrder[] result;if(!f.granted||!f.tenant.length)return result;
   foreach(org;f.organizations)foreach(r;db.scopedQuery(f.tenant,"SELECT id,number,organization,customer,customer_name,currency,created,status,version,cancellation_reason,issuer,billing_address,shipping_address FROM sales_orders WHERE tenant=$1 AND organization=$2 ORDER BY created DESC,id LIMIT 100",[f.tenant,org])){
    if(!f.allows(Resource(f.tenant,r[2],r[0])))continue;
-   SalesOrder o;o.id=r[0];o.number=r[1];o.organization=r[2];o.customer=r[3];o.customerName=r[4];o.currency=r[5];o.created=to!long(r[6]);o.status=r[7];o.revision=to!long(r[8]);o.cancellationReason=r[9];
+   SalesOrder o;o.id=r[0];o.number=r[1];o.organization=r[2];o.customer=r[3];o.customerName=r[4];o.currency=r[5];o.created=to!long(r[6]);o.status=r[7];o.version=to!long(r[8]);o.cancellationReason=r[9];
    o.addresses=DocumentAddresses(r[10],r[11],r[12]);
    foreach(l;db.scopedQuery(f.tenant,"SELECT product,product_number,product_name,unit,price_id,quantity,amount_minor,tax_code,tax_starts,tax_bps,discount_bps FROM sales_order_lines WHERE tenant=$1 AND order_id=$2 ORDER BY line_no",[f.tenant,o.id]))o.lines~=OrderLine(l[0],l[1],l[2],l[3],l[4],to!long(l[5]),to!long(l[6]),0,0,l[7],to!long(l[8]),to!long(l[9]),to!long(l[10]));
    result~=o;
   }return result;
  }
- void transition(AccessFilter f,string id,string target,string reason,long revision,string correlation){
-  validateOrderTransition(target,reason,revision);if(!f.granted||!f.tenant.length||!f.actor.length||!correlation.length)throw new OrderForbidden;
+ void transition(AccessFilter f,string id,string target,string reason,long version,string correlation){
+  validateOrderTransition(target,reason,version);if(!f.granted||!f.tenant.length||!f.actor.length||!correlation.length)throw new OrderForbidden;
   db.transaction({
    auto rows=db.scopedQuery(f.tenant,"SELECT organization,number FROM sales_orders WHERE tenant=$1 AND id=$2 FOR UPDATE",[f.tenant,id]);
    if(rows.length!=1||!f.allows(Resource(f.tenant,rows[0][0],id)))throw new OrderForbidden;
-   if(db.scopedQuery(f.tenant,"UPDATE sales_orders SET status=$3,cancellation_reason=$4,version=version+1 WHERE tenant=$1 AND id=$2 AND version=$5 AND status='draft' AND organization=$6 RETURNING id",[f.tenant,id,target,reason,to!string(revision),rows[0][0]]).length!=1)throw new OrderConflict;
+   if(db.scopedQuery(f.tenant,"UPDATE sales_orders SET status=$3,cancellation_reason=$4,version=version+1 WHERE tenant=$1 AND id=$2 AND version=$5 AND status='draft' AND organization=$6 RETURNING id",[f.tenant,id,target,reason,to!string(version),rows[0][0]]).length!=1)throw new OrderConflict;
    import std.datetime : Clock;
    auto action="sales.order."~target;
    db.scopedQuery(f.tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[f.tenant,f.actor,action,"business","committed",correlation,to!string(Clock.currTime.toUnixTime())]);

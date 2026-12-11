@@ -36,7 +36,7 @@ final class RelationService {
         string targetOrg;
         if(d.target.length){auto q=d.target in visible;if(q is null) throw new CustomerForbidden;targetOrg=q.organization;}
         if(!store.save(p.tenant,p.organization,targetOrg,d)) throw new CustomerConflict;
-        d.revision++;
+        d.version++;
         return d;
     }
 }

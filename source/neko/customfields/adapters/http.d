@@ -8,7 +8,7 @@ import neko.iam.adapters.http : token,send;
 import neko.audit.application.service;
 import neko.audit.adapters.http : audited;
 import std.json : JSONValue;
-private JSONValue dto(FieldValue v){return JSONValue(["key":JSONValue(v.key),"kind":JSONValue(v.kind),"value":JSONValue(v.value),"version":JSONValue(v.revision)]);}
+private JSONValue dto(FieldValue v){return JSONValue(["key":JSONValue(v.key),"kind":JSONValue(v.kind),"value":JSONValue(v.value),"version":JSONValue(v.version)]);}
 void registerFields(URLRouter router,IdentityService iam,AuditService audit,FieldService fields){
     audited(router,iam,audit,"GET","/api/v1/custom-fields",(req,res){
         if(!iam.principal(token(req)).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}
@@ -26,6 +26,6 @@ void registerFields(URLRouter router,IdentityService iam,AuditService audit,Fiel
         if(!iam.principal(token(req)).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}
         if(fields is null){send(res,JSONValue(["error":"postgres_required"]),409);return;}
         string partner;FieldValue v;try{auto j=req.json;partner=j["partner"].str;v=FieldValue(j["key"].str,"",j["value"].str,j["version"].get!long);}catch(Exception){send(res,JSONValue(["error":"invalid_field"]),400);return;}
-        try{send(res,dto(fields.save(token(req),partner,v)),v.revision?200:201);}catch(CustomerForbidden){send(res,JSONValue(["error":"forbidden"]),403);}catch(CustomerConflict){send(res,JSONValue(["error":"version_conflict"]),409);}catch(InvalidField){send(res,JSONValue(["error":"invalid_field"]),422);}
+        try{send(res,dto(fields.save(token(req),partner,v)),v.version?200:201);}catch(CustomerForbidden){send(res,JSONValue(["error":"forbidden"]),403);}catch(CustomerConflict){send(res,JSONValue(["error":"version_conflict"]),409);}catch(InvalidField){send(res,JSONValue(["error":"invalid_field"]),422);}
     });
 }

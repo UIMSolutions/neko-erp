@@ -10,7 +10,16 @@ with socket.socket() as s:
 PYPORT
 work=$(mktemp -d)
 pid=''
-cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$work"; }
+cleanup(){
+  local status=$?
+  if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  if [[ "$status" != 0 && -f "$work/server.log" ]]; then
+    echo 'Integration server log (disposable environment):' >&2
+    cat "$work/server.log" >&2
+  fi
+  rm -rf "$work"
+  return "$status"
+}
 trap cleanup EXIT
 export NEKO_DB="$work/test.sqlite3" NEKO_BIND=127.0.0.1
 # Never run against production: caller must supply a fresh disposable PG database if configured.

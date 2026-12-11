@@ -61,3 +61,10 @@ sales reporting: tenant isolation, separate currencies and fulfillment states pa
 supplier quotes: invited supplier, tenant FK, exact quantity and amount constraints passed
 supplier award: source FK, unique requisition/quote and reason passed (portable equivalent)
 supplier award: exact quote line, nullable PIM price, CAS rollback passed (portable equivalent)
+supplier quotes: invited supplier, tenant FK, exact quantity and amount constraints passed
+suppliers: tenant isolation, duplicate link, both scopes, lifecycle, role and CAS passed
+tax registry: effective starts, duplicate keys, tenant filters and constraints passed
+document tax resolution: effective date and tenant isolation passed
+variants: tenant SKU uniqueness, parent scope, immutable SKU and CAS passed
+Python test syntax passed
+Portable regression suite passed

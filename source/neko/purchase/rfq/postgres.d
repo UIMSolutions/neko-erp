@@ -22,7 +22,7 @@ final class PostgresRfqs : RfqStore {
  db.transaction({auto rows=db.scopedQuery(tenant,"SELECT organization,status FROM purchase_requisitions WHERE tenant=$1 AND id=$2 FOR SHARE",[tenant,r.requisitionId]);if(rows.length!=1)throw new RfqForbidden;r.organization=rows[0][0];
  if(!demand.allows(Resource(tenant,r.organization,r.requisitionId))||!f.allows(Resource(tenant,r.organization,r.id)))throw new RfqForbidden;
  if(rows[0][1]!="approved"||r.deadline<=Clock.currTime.toUnixTime())throw new RfqConflict;
- foreach(s;r.suppliers)if(db.scopedQuery(tenant,"SELECT id FROM crm_customers WHERE tenant=$1 AND id=$2 AND version=$3 AND organization=$4 AND status='active' AND partner_role IN ('supplier','both') FOR SHARE",[tenant,s.id,to!string(s.revision),r.organization]).length!=1)throw new RfqConflict;
+ foreach(s;r.suppliers)if(db.scopedQuery(tenant,"SELECT id FROM crm_customers WHERE tenant=$1 AND id=$2 AND version=$3 AND organization=$4 AND status='active' AND partner_role IN ('supplier','both') FOR SHARE",[tenant,s.id,to!string(s.version),r.organization]).length!=1)throw new RfqConflict;
  r.number="RFQ-"~to!string(numbers.next(tenant,"purchase_rfq"));
  db.scopedQuery(tenant,"INSERT INTO purchase_rfqs(tenant,id,number,requisition_id,organization,created,deadline) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,r.id,r.number,r.requisitionId,r.organization,to!string(r.created),to!string(r.deadline)]);
  foreach(s;r.suppliers)db.scopedQuery(tenant,"INSERT INTO purchase_rfq_suppliers(tenant,rfq_id,supplier,supplier_name) VALUES($1,$2,$3,$4)",[tenant,r.id,s.id,s.name]);

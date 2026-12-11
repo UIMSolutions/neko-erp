@@ -3,9 +3,9 @@ import std.algorithm : canFind;
 class InvalidPrice : Exception { this(){super("invalid_price");} }
 struct Price {
  string id, product, kind, currency;
- long amountMinor, minimum, starts, ends, revision;
+ long amountMinor, minimum, starts, ends, version;
  void validate() const {
-  if(id.length>64||!product.length||product.length>64||!["sales","purchase"].canFind(kind)||!["EUR","USD","GBP","CHF"].canFind(currency)||amountMinor<0||amountMinor>1000000000000L||minimum<1||minimum>1000000000||starts<0||starts>253402300799L||ends<0||ends>253402300799L||(ends!=0&&ends<=starts)||revision<0||revision==long.max)throw new InvalidPrice;
+  if(id.length>64||!product.length||product.length>64||!["sales","purchase"].canFind(kind)||!["EUR","USD","GBP","CHF"].canFind(currency)||amountMinor<0||amountMinor>1000000000000L||minimum<1||minimum>1000000000||starts<0||starts>253402300799L||ends<0||ends>253402300799L||(ends!=0&&ends<=starts)||version<0||version==long.max)throw new InvalidPrice;
   foreach(s;[id,product])if(s.canFind('\0'))throw new InvalidPrice;
  }
 }

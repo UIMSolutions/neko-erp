@@ -8,7 +8,7 @@ import neko.iam.adapters.http : token,send;
 import neko.audit.application.service;
 import neko.audit.adapters.http : audited;
 import std.json : JSONValue;
-private JSONValue dto(PartnerRelation d){return JSONValue(["partner":JSONValue(d.partner),"target":JSONValue(d.target),"kind":JSONValue(d.kind),"active":JSONValue(d.active),"starts":JSONValue(d.starts),"ends":JSONValue(d.ends),"version":JSONValue(d.revision)]);}
+private JSONValue dto(PartnerRelation d){return JSONValue(["partner":JSONValue(d.partner),"target":JSONValue(d.target),"kind":JSONValue(d.kind),"active":JSONValue(d.active),"starts":JSONValue(d.starts),"ends":JSONValue(d.ends),"version":JSONValue(d.version)]);}
 void registerPartnerRelations(URLRouter router,IdentityService iam,AuditService audit,RelationService service){
     audited(router,iam,audit,"GET","/api/v1/partner-relations",(req,res){
         if(!iam.principal(token(req)).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}
@@ -24,7 +24,7 @@ void registerPartnerRelations(URLRouter router,IdentityService iam,AuditService 
         PartnerRelation d;
         try{auto j=req.json;d=PartnerRelation(j["partner"].str,j["target"].str,j["kind"].str,j["active"].get!bool,j["starts"].get!long,j["ends"].get!long,j["version"].get!long);}
         catch(Exception){send(res,JSONValue(["error":"invalid_partner_relation"]),400);return;}
-        try{send(res,dto(service.save(token(req),d)),d.revision?200:201);}
+        try{send(res,dto(service.save(token(req),d)),d.version?200:201);}
         catch(CustomerForbidden){send(res,JSONValue(["error":"forbidden"]),403);}
         catch(CustomerConflict){send(res,JSONValue(["error":"version_conflict"]),409);}
         catch(InvalidRelation){send(res,JSONValue(["error":"invalid_partner_relation"]),422);}

@@ -5,7 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17
@@ -15,7 +15,7 @@ jobs:
           POSTGRES_DB: neko
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U neko -d neko"
+          --health-cmd 'pg_isready -U neko -d neko'
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       NEKO_ADMIN_PASSWORD: disposable-ci-admin-only
@@ -66,13 +66,16 @@ jobs:
           psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/inventory_runtime_pg.sql
           PGHOST=127.0.0.1 PGUSER=neko PGDATABASE=neko python3 tests/inventory_concurrency_pg.py
           NEKO_PG_SKIP_MIGRATIONS=1 NEKO_PG_DSN='host=127.0.0.1 dbname=neko user=neko_runtime password=disposable-runtime-ci-only connect_timeout=5' bash scripts/integration.sh
-      - name: PostgreSQL legacy inventory upgrade
+      - name: Historical inventory migration upgrade
         env:
           PGHOST: 127.0.0.1
           PGUSER: neko
           PGPASSWORD: disposable-ci-only
           PGDATABASE: neko
-        run: python3 tests/inventory_upgrade_pg.py
+        run: |
+          python3 tests/inventory_upgrade_pg.py
+          ldc2 -Isource tests/inventory_migration_runner.d source/neko/persistence/adapters/postgres.d source/neko/persistence/application/ports.d -L-lpq -of=/tmp/neko-migration-runner
+          python3 tests/inventory_upgrade_pg.py --runner /tmp/neko-migration-runner
       - name: PostgreSQL backup and restore drill
         env:
           PGHOST: 127.0.0.1
@@ -91,5 +94,6 @@ jobs:
             if curl -fsS http://127.0.0.1:8080/ready; then break; fi
             sleep 1
           done
+          curl -fsS http://127.0.0.1:8080/ready
           python3 tests/security_http.py
           test "$(docker exec "$cid" id -u)" = 10001

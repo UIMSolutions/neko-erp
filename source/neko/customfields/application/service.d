@@ -17,5 +17,5 @@ final class FieldService {
     // The HTTP adapter authenticates and requires tenant administrator for schema changes.
     void define(string tenant,FieldDefinition d){if(!modules.enabled(tenant,"crm"))throw new CustomerForbidden;d.validate();if(!store.define(tenant,d))throw new CustomerConflict;}
     FieldValue[] values(string token,string partner){auto r=authorize(token,partner,false);return store.values(r.tenant,r.id,r.organization);}
-    FieldValue save(string token,string partner,FieldValue v){auto r=authorize(token,partner,true);bool found;foreach(d;store.definitions(r.tenant))if(d.key==v.key){v.kind=d.kind;found=true;break;}if(!found)throw new InvalidField;validateValue(v);if(!store.save(r.tenant,r.id,r.organization,v))throw new CustomerConflict;v.revision++;return v;}
+    FieldValue save(string token,string partner,FieldValue v){auto r=authorize(token,partner,true);bool found;foreach(d;store.definitions(r.tenant))if(d.key==v.key){v.kind=d.kind;found=true;break;}if(!found)throw new InvalidField;validateValue(v);if(!store.save(r.tenant,r.id,r.organization,v))throw new CustomerConflict;v.version++;return v;}
 }

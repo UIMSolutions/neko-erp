@@ -14,9 +14,9 @@ bool validIban(string s){
 }
 struct FinancialDetail {
     string id,partner,kind,label,value,bic;
-    long netDays,discountDays,discountBps,revision;
+    long netDays,discountDays,discountBps,version;
     void validate() const {
-        if(!partner.length||partner.length>64||id.length>64||!label.length||label.length>200||value.length>100||revision<0||revision==long.max) throw new InvalidFinance;
+        if(!partner.length||partner.length>64||id.length>64||!label.length||label.length>200||value.length>100||version<0||version==long.max) throw new InvalidFinance;
         if(kind=="bank"){
             if(!validIban(value)||netDays||discountDays||discountBps) throw new InvalidFinance;
             if(bic.length){if(bic.length!=8&&bic.length!=11) throw new InvalidFinance;foreach(i,c;bic) if(!((c>='A'&&c<='Z')||(i>=6&&c>='0'&&c<='9'))) throw new InvalidFinance;}

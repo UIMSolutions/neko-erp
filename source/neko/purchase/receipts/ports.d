@@ -4,6 +4,6 @@ import neko.authorization.domain.model;
 interface GoodsReceiptStore {
  RemainingLine[] remaining(AccessFilter read,AccessFilter orderRead,string orderId);
  GoodsReceipt[] list(AccessFilter read,AccessFilter orderRead,string orderId);
- void transition(AccessFilter read,AccessFilter orderRead,AccessFilter write,string orderId,string id,string target,long revision,string reason,string correlation);
+ void transition(AccessFilter read,AccessFilter orderRead,AccessFilter write,string orderId,string id,string target,long version,string reason,string correlation);
  GoodsReceipt create(AccessFilter read,AccessFilter orderRead,AccessFilter write,GoodsReceipt delivery,string correlation);
 }

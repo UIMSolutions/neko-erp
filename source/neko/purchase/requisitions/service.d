@@ -21,8 +21,8 @@ final class RequisitionService {
   if(!r.purpose.length||r.purpose.length>500||purpose.canFind('\0')||!demands.length||demands.length>20)throw new InvalidRequisition;
   auto catalog=products.list(token);string[] seen;
   foreach(d;demands){if(d.quantity<1||d.quantity>1000000||d.requiredAt<r.created||d.requiredAt>253402300799L||seen.canFind(d.product))throw new InvalidRequisition;seen~=d.product;bool found;
-   foreach(p;catalog)if(p.id==d.product){found=true;if(p.status!="active")throw new InvalidRequisition;r.lines~=RequisitionLine(p.id,p.number,p.name,p.unit,d.quantity,d.requiredAt,p.revision);break;}if(!found)throw new RequisitionForbidden;}
+   foreach(p;catalog)if(p.id==d.product){found=true;if(p.status!="active")throw new InvalidRequisition;r.lines~=RequisitionLine(p.id,p.number,p.name,p.unit,d.quantity,d.requiredAt,p.version);break;}if(!found)throw new RequisitionForbidden;}
   return store.create(f.tenant,r,correlation);
  }
- void transition(string token,string id,string target,string reason,long revision,string correlation){validateTransition(target,reason,revision);auto right=target=="submitted"?"submit":target=="approved"?"approve":target=="rejected"?"reject":"cancel";store.transition(checked(token,"read"),checked(token,right),id,target,reason,revision,correlation);}
+ void transition(string token,string id,string target,string reason,long version,string correlation){validateTransition(target,reason,version);auto right=target=="submitted"?"submit":target=="approved"?"approve":target=="rejected"?"reject":"cancel";store.transition(checked(token,"read"),checked(token,right),id,target,reason,version,correlation);}
 }

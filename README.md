@@ -1,4 +1,4 @@
-# Neko ERP v1.5 Dev2 RC1 — Native Runtime Validation (pending)
+# Neko ERP v1.5 Dev2 RC3 — Migration Runner Validation (pending)
 
 Release candidate, NOT production-ready. See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Current PostgreSQL schema: 040. Earlier sections below are historical notes, not the current feature matrix.
 
@@ -186,4 +186,9 @@ See [release criteria](docs/inventory-v15-dev2.5.md). Native validation is pendi
 
 Run `bash scripts/validate-portable.sh` for portable checks. Native release validation remains pending; see [RC1 validation](docs/inventory-v15-dev2-rc1.md).
 
-RC2 adds inventory read input validation and a native legacy upgrade regression. See [RC2 validation](docs/inventory-v15-dev2-rc2.md). Native validation is still required.
+## Inventory Dev2 RC2
+
+See [RC2 validation](docs/inventory-v15-dev2-rc2.md). Native tests remain pending.
+
+## Inventory Dev2 RC3
+See [RC3 migration runner validation](docs/inventory-v15-dev2-rc3.md). Native execution remains pending.

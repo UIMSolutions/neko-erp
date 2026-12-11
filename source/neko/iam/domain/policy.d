@@ -17,13 +17,13 @@ bool activePath(string id, Organization[] tree) {
     }
     return true;
 }
-bool matchesScope(string accessScope, string subject, string resource, Organization[] tree) {
+bool matchesScope(string scope, string subject, string resource, Organization[] tree) {
     // Unassigned records are visible only to tenant-wide roles.
     if (resource.length && !activePath(resource, tree)) return false;
-    if (accessScope == "tenant") return true;
+    if (scope == "tenant") return true;
     if (!activePath(subject, tree) || !resource.length) return false;
-    if (accessScope == "own") return subject == resource;
-    if (accessScope != "subtree") return false;
+    if (scope == "own") return subject == resource;
+    if (scope != "subtree") return false;
     while (resource.length) {
         if (resource == subject) return true;
         foreach (o; tree) if (o.id == resource) { resource = o.parent; break; }
@@ -33,7 +33,7 @@ bool matchesScope(string accessScope, string subject, string resource, Organizat
 bool permits(User user, Role[] roles, Organization[] tree, string permission, string resource) {
     if (!user.active) return false;
     foreach (r; roles) if (user.roles.canFind(r.id) && r.permissions.canFind(permission)) {
-        if (matchesScope(r.id == "admin" ? "tenant" : r.accessScope, user.organization, resource, tree)) return true;
+        if (matchesScope(r.id == "admin" ? "tenant" : r.scope, user.organization, resource, tree)) return true;
     }
     return false;
 }

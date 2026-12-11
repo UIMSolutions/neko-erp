@@ -20,19 +20,19 @@ final class CustomerService {
         auto customer = Customer(ids.next(), name, organization, kind, role);
         return repository.save(filter.tenant, customer, filter.actor, correlation);
     }
-    Customer update(string token, string id, string name, string kind, string role, long revision, string correlation, string status="") {
+    Customer update(string token, string id, string name, string kind, string role, long version, string correlation, string status="") {
         auto filter=access.filter(token,"crm.customers.update");
         if(!filter.granted || !filter.tenant.length || !modules.enabled(filter.tenant,"crm")) throw new CustomerForbidden;
         // Require visibility as well as a matching write scope. Organization is immutable here.
         foreach(c;list(token)) if(c.id==id && filter.allows(Resource(filter.tenant,c.organization,id))) {
-            if(revision!=c.revision) throw new CustomerConflict;
-            if(revision==long.max) throw new CustomerConflict;
+            if(version!=c.version) throw new CustomerConflict;
+            if(version==long.max) throw new CustomerConflict;
             auto nextStatus=status.length ? status : c.status;
             if(nextStatus!=c.status && !validTransition(c.status,nextStatus)) throw new InvalidCustomer("invalid_transition");
             if(c.status=="archived" && (name!=c.name || kind!=c.kind || role!=c.role)) throw new InvalidCustomer("archived_read_only");
-            auto proposed=Customer(id,name,c.organization,kind,role,revision,c.number,nextStatus);
+            auto proposed=Customer(id,name,c.organization,kind,role,version,c.number,nextStatus);
             if(!repository.update(filter.tenant,proposed,filter.actor,correlation)) throw new CustomerConflict;
-            return Customer(id,name,c.organization,kind,role,revision+1,c.number,nextStatus);
+            return Customer(id,name,c.organization,kind,role,version+1,c.number,nextStatus);
         }
         throw new CustomerForbidden;
     }
