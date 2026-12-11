@@ -1,11 +1,12 @@
 """Run only on disposable test application; tests legacy/manual dispatcher path."""
+from http_retry import open_request
 import json, os, urllib.request, urllib.error, uuid
 base='http://127.0.0.1:8080/api/v1/'
 def call(path, body=None, token=None):
     headers={'Content-Type':'application/json'}
     if token: headers['Authorization']='Bearer '+token
     req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=headers)
-    with urllib.request.urlopen(req) as r: return json.load(r)
+    with open_request(req, retry_login=(path == "login")) as r: return json.load(r)
 try: call('notifications')
 except urllib.error.HTTPError as e: assert e.code==401
 else: raise AssertionError('unauthenticated inbox')

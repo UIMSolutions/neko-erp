@@ -1,10 +1,11 @@
 """Disposable integration instance only."""
+from http_retry import open_request
 import json, os, urllib.request, urllib.error
 base='http://127.0.0.1:8080/api/v1/'
 def call(path, body=None, token=None):
     h={'Content-Type':'application/json'}
     if token: h['Authorization']='Bearer '+token
-    with urllib.request.urlopen(urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=h)) as r: return json.load(r)
+    with open_request(urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=h), retry_login=(path == "login")) as r: return json.load(r)
 def expect(code,*args):
     try: call(*args)
     except urllib.error.HTTPError as e: assert e.code==code,e.code
