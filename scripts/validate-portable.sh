@@ -8,6 +8,7 @@ for test in tests/sales_print.js tests/purchase_print.js tests/inventory_workspa
   node "$test"
 done
 python3 tests/manifest.py
+python3 tests/ci_healthcheck.py
 python3 tests/backup_sqlite.py
 for test in tests/*_sql.py; do
   python3 "$test"
