@@ -11,6 +11,7 @@ python3 tests/manifest.py
 python3 tests/ci_healthcheck.py
 python3 tests/d_reserved_version.py
 python3 tests/http_adapter_compat.py
+python3 tests/compiler_rc9.py
 python3 tests/backup_sqlite.py
 for test in tests/*_sql.py; do
   python3 "$test"

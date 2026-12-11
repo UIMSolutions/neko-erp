@@ -16,7 +16,15 @@ bool guard(HTTPServerRequest req,HTTPServerResponse res,IdentityService iam,stri
     if(!iam.principal(token(req)).length){send(res,JSONValue(["error":"unauthorized"]),401);return false;}
     if(!iam.allowed(token(req),permission) || ((permission=="iam.users.manage" || permission=="iam.roles.manage" || permission=="organizations.manage") && !iam.isAdmin(token(req)))){send(res,JSONValue(["error":"forbidden"]),403);return false;}return true;
 }
-private string[] strings(T)(T j){string[] a;foreach(x;j)a~=x.get!string;return a;}
+private string[] strings(JSONValue j){string[] a;foreach(x;j.array)a~=x.get!string;return a;}
+unittest {
+    import std.json : parseJSON;
+    import std.exception : assertThrown;
+    assert(strings(parseJSON(`["admin","reader"]`)) == ["admin","reader"]);
+    assert(strings(parseJSON(`[]`)).length == 0);
+    assertThrown(strings(parseJSON(`{"role":"admin"}`)));
+    assertThrown(strings(parseJSON(`[1]`)));
+}
 void registerIAM(URLRouter router,IdentityService iam,AuditService audit){
  auto limiter=new LoginLimiter;
  auto started=MonoTime.currTime;

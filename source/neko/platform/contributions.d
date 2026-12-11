@@ -1,5 +1,5 @@
 module neko.platform.contributions;
-import neko.platform.modules;
+import neko.platform.modules : ModuleRegistry, PlatformModuleInfo = ModuleInfo;
 import std.json : JSONValue, parseJSON;
 import std.exception : enforce;
 import std.algorithm : canFind;
@@ -14,7 +14,7 @@ final class ContributionCatalog {
         foreach(m; parseJSON(manifest).array) {
             string[] deps;
             foreach(d; m["dependencies"].array) deps ~= d.str;
-            registry.add(ModuleInfo(m["id"].str,m["title"].str,deps));
+            registry.add(PlatformModuleInfo(m["id"].str,m["title"].str,deps));
             foreach(c; m["contributions"].array) {
                 auto page=c["page"].str;
                 enforce(page.length && !seen.canFind(page), "duplicate or empty page");

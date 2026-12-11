@@ -34,7 +34,7 @@ unittest {
     repo.save("a", c);
     assert(repo.list(AccessFilter("a","read",true,["sales"]))[0].id == c.id);
     assert(repo.list(AccessFilter("b","read",true,["sales"])).length == 0);
-    c.name = "Updated";
+    c = Customer(c.id, "Updated", c.organization, c.kind, c.role, c.revision, c.number, c.status);
     assert(repo.update("a", c, "actor", "request"));
     assert(!repo.update("a", c, "actor", "request"));
     assert(repo.list(AccessFilter("a","read",true,["sales"]))[0].name == "Updated");
