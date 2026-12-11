@@ -24,9 +24,9 @@ final class FinanceService {
     FinancialDetail[] list(string token,string partner,string kind){auto r=authorize(token,partner,kind,false);return store.list(r.tenant,r.id,r.organization,kind);}
     FinancialDetail save(string token,FinancialDetail d,string actor,string correlation){
         d.validate();auto r=authorize(token,d.partner,d.kind,true);
-        if(!d.version){if(d.id.length) throw new InvalidFinance;d.id=randomUUID().toString();}
+        if(!d.revision){if(d.id.length) throw new InvalidFinance;d.id=randomUUID().toString();}
         else if(!d.id.length) throw new InvalidFinance;
         if(!store.save(r.tenant,r.organization,d,actor,correlation)) throw new CustomerConflict;
-        d.version++;return d;
+        d.revision++;return d;
     }
 }

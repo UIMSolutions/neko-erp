@@ -9,9 +9,9 @@ struct FieldDefinition {
         foreach(c;key) if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_')) throw new InvalidField;
     }
 }
-struct FieldValue { string key,kind,value; long version; }
+struct FieldValue { string key,kind,value; long revision; }
 void validateValue(FieldValue v){
-    if(v.version<0||v.version==long.max||v.value.length>1000) throw new InvalidField;
+    if(v.revision<0||v.revision==long.max||v.value.length>1000) throw new InvalidField;
     if(v.kind=="boolean"){if(v.value!="true"&&v.value!="false") throw new InvalidField;}
     else if(v.kind=="integer"){
         try {if(to!string(to!long(v.value))!=v.value) throw new InvalidField;} catch(Exception){throw new InvalidField;}

@@ -8,7 +8,7 @@ import neko.audit.application.service;
 import neko.audit.adapters.http : audited;
 import neko.authorization.domain.model : Resource;
 import std.json : JSONValue;
-private JSONValue dto(Product p){return JSONValue(["id":JSONValue(p.id),"number":JSONValue(p.number),"name":JSONValue(p.name),"organization":JSONValue(p.organization),"kind":JSONValue(p.kind),"unit":JSONValue(p.unit),"version":JSONValue(p.version),"status":JSONValue(p.status)]);}
+private JSONValue dto(Product p){return JSONValue(["id":JSONValue(p.id),"number":JSONValue(p.number),"name":JSONValue(p.name),"organization":JSONValue(p.organization),"kind":JSONValue(p.kind),"unit":JSONValue(p.unit),"version":JSONValue(p.revision),"status":JSONValue(p.status)]);}
 void registerProducts(URLRouter router,IdentityService iam,AuditService audit,ProductService products){
  audited(router,iam,audit,"GET","/api/v1/products",(req,res){
   auto k=token(req);if(!iam.principal(k).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}

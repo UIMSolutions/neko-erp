@@ -4,8 +4,8 @@ import std.algorithm : canFind;
 class InventoryForbidden : Exception { this(){super("forbidden");} }
 class InvalidInventory : Exception { this(){super("invalid_inventory");} }
 class InventoryConflict : Exception { this(){super("inventory_conflict");} }
-struct Warehouse { string id,number,name,organization; string status="active"; long version=1; }
-struct Location { string id,number,warehouseId,parentId,name,kind; string status="active"; long version=1; }
+struct Warehouse { string id,number,name,organization; string status="active"; long revision=1; }
+struct Location { string id,number,warehouseId,parentId,name,kind; string status="active"; long revision=1; }
 bool validName(string s){return s.strip.length>0&&s.length<=200&&!s.canFind('\0');}
 bool validKind(string s){return ["zone","storage","bin","inbound","outbound","quarantine"].canFind(s);}
 unittest {assert(validName("Lager"));assert(!validName(" "));assert(validKind("bin"));assert(!validKind("other"));}

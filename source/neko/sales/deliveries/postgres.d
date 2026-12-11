@@ -23,14 +23,14 @@ final class PostgresDeliveries : DeliveryStore {
  }
  RemainingLine[] remaining(AccessFilter read,AccessFilter orderRead,string id){parent(read,orderRead,id);return quantities(read.tenant,id);}
  Delivery[] list(AccessFilter read,AccessFilter orderRead,string id){parent(read,orderRead,id);Delivery[] result;
-  foreach(r;db.scopedQuery(read.tenant,"SELECT id,number,created,shipping_address,status,version,cancellation_reason FROM sales_deliveries WHERE tenant=$1 AND order_id=$2 ORDER BY created DESC,id LIMIT 100",[read.tenant,id])){Delivery d;d.id=r[0];d.number=r[1];d.orderId=id;d.created=to!long(r[2]);d.shippingAddress=r[3];d.status=r[4];d.version=to!long(r[5]);d.reason=r[6];foreach(l;db.scopedQuery(read.tenant,"SELECT line_no,quantity FROM sales_delivery_lines WHERE tenant=$1 AND delivery_id=$2 ORDER BY line_no",[read.tenant,d.id]))d.lines~=DeliveryLine(to!long(l[0]),to!long(l[1]));result~=d;}return result;
+  foreach(r;db.scopedQuery(read.tenant,"SELECT id,number,created,shipping_address,status,version,cancellation_reason FROM sales_deliveries WHERE tenant=$1 AND order_id=$2 ORDER BY created DESC,id LIMIT 100",[read.tenant,id])){Delivery d;d.id=r[0];d.number=r[1];d.orderId=id;d.created=to!long(r[2]);d.shippingAddress=r[3];d.status=r[4];d.revision=to!long(r[5]);d.reason=r[6];foreach(l;db.scopedQuery(read.tenant,"SELECT line_no,quantity FROM sales_delivery_lines WHERE tenant=$1 AND delivery_id=$2 ORDER BY line_no",[read.tenant,d.id]))d.lines~=DeliveryLine(to!long(l[0]),to!long(l[1]));result~=d;}return result;
  }
- void transition(AccessFilter read,AccessFilter orderRead,AccessFilter write,string orderId,string id,string target,long version,string reason,string correlation){
-  validateDeliveryTransition(orderId,id,target,version,reason);if(write.tenant!=read.tenant||!write.actor.length||!correlation.length)throw new DeliveryForbidden;
+ void transition(AccessFilter read,AccessFilter orderRead,AccessFilter write,string orderId,string id,string target,long revision,string reason,string correlation){
+  validateDeliveryTransition(orderId,id,target,revision,reason);if(write.tenant!=read.tenant||!write.actor.length||!correlation.length)throw new DeliveryForbidden;
   db.transaction({auto p=parent(read,orderRead,orderId,true);if(!write.allows(Resource(write.tenant,p[0],orderId)))throw new DeliveryForbidden;if(p[1]!="released")throw new DeliveryConflict;
    auto rows=db.scopedQuery(write.tenant,"SELECT status,version,number FROM sales_deliveries WHERE tenant=$1 AND order_id=$2 AND id=$3 FOR UPDATE",[write.tenant,orderId,id]);
-   if(rows.length!=1||to!long(rows[0][1])!=version||!validDeliveryTransition(rows[0][0],target))throw new DeliveryConflict;
-   auto changed=db.scopedQuery(write.tenant,"UPDATE sales_deliveries SET status=$4,version=version+1,cancellation_reason=$5 WHERE tenant=$1 AND order_id=$2 AND id=$3 AND version=$6 AND status=$7 RETURNING id",[write.tenant,orderId,id,target,reason,to!string(version),rows[0][0]]);if(changed.length!=1)throw new DeliveryConflict;
+   if(rows.length!=1||to!long(rows[0][1])!=revision||!validDeliveryTransition(rows[0][0],target))throw new DeliveryConflict;
+   auto changed=db.scopedQuery(write.tenant,"UPDATE sales_deliveries SET status=$4,version=version+1,cancellation_reason=$5 WHERE tenant=$1 AND order_id=$2 AND id=$3 AND version=$6 AND status=$7 RETURNING id",[write.tenant,orderId,id,target,reason,to!string(revision),rows[0][0]]);if(changed.length!=1)throw new DeliveryConflict;
    auto event="sales.delivery."~target;auto now=Clock.currTime.toUnixTime();
    db.scopedQuery(write.tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[write.tenant,write.actor,event,"business","committed",correlation,to!string(now)]);
    events.append(IntegrationEvent(randomUUID().toString(),write.tenant,event~".v1",JSONValue(["id":id,"number":rows[0][2],"orderId":orderId]).toString()));

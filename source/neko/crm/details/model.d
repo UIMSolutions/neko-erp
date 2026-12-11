@@ -4,9 +4,9 @@ import std.string : strip;
 class InvalidDetail : Exception { this(){super("invalid_detail");} }
 struct PartnerDetail {
     string id, partner, kind, category, name, street, postal, city, country, email, phone, channel;
-    long version=1;
+    long revision=1;
     void validate() const {
-        if(!id.length || id.length>64 || !partner.length || partner.length>64 || version<1 || version==long.max) throw new InvalidDetail;
+        if(!id.length || id.length>64 || !partner.length || partner.length>64 || revision<1 || revision==long.max) throw new InvalidDetail;
         foreach(s;[name,street,postal,city,country,email,phone,channel,category]) if(s.length>256 || s.canFind('\0')) throw new InvalidDetail;
         if(kind=="address") {
             if(!["billing","shipping","other"].canFind(category) || !street.strip.length || !city.strip.length || country.length!=2 || email.length || phone.length || channel.length) throw new InvalidDetail;

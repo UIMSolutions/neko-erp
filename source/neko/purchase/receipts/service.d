@@ -11,10 +11,10 @@ final class GoodsReceiptService {
  private AccessFilter checked(string token,string permission){auto f=access.filter(token,permission);if(!f.granted||!f.tenant.length||!modules.enabled(f.tenant,"purchase"))throw new GoodsReceiptForbidden;return f;}
  RemainingLine[] remaining(string token,string orderId){return store.remaining(checked(token,"purchase.receipts.read"),checked(token,"purchase.orders.read"),orderId);}
  GoodsReceipt[] list(string token,string orderId){return store.list(checked(token,"purchase.receipts.read"),checked(token,"purchase.orders.read"),orderId);}
- void transition(string token,string orderId,string id,string target,long version,string reason,string correlation){
-  import std.string : strip; reason=reason.strip;validateGoodsReceiptTransition(orderId,id,target,version,reason);
+ void transition(string token,string orderId,string id,string target,long revision,string reason,string correlation){
+  import std.string : strip; reason=reason.strip;validateGoodsReceiptTransition(orderId,id,target,revision,reason);
   auto permission=target=="posted"?"purchase.receipts.post":"purchase.receipts.cancel";
-  store.transition(checked(token,"purchase.receipts.read"),checked(token,"purchase.orders.read"),checked(token,permission),orderId,id,target,version,reason,correlation);
+  store.transition(checked(token,"purchase.receipts.read"),checked(token,"purchase.orders.read"),checked(token,permission),orderId,id,target,revision,reason,correlation);
  }
  GoodsReceipt create(string token,string orderId,GoodsReceiptLine[] lines,string correlation){validateGoodsReceipt(orderId,lines);GoodsReceipt d;d.id=ids.next();d.orderId=orderId;d.lines=lines;return store.create(checked(token,"purchase.receipts.read"),checked(token,"purchase.orders.read"),checked(token,"purchase.receipts.create"),d,correlation);}
 }

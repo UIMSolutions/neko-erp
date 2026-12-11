@@ -1,4 +1,4 @@
-# Neko ERP v1.5 Dev2 RC4 — CI healthcheck fix (pending)
+# Neko ERP v1.5 Dev2 RC5 — D compiler identifier fix (pending)
 
 Release candidate, NOT production-ready. See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Current PostgreSQL schema: 040. Earlier sections below are historical notes, not the current feature matrix.
 
@@ -195,3 +195,6 @@ See [RC3 migration runner validation](docs/inventory-v15-dev2-rc3.md). Native ex
 
 ## Inventory Dev2 RC4
 See [CI healthcheck fix](docs/inventory-v15-dev2-rc4.md). Native validation pending.
+
+## Inventory Dev2 RC5
+See [compiler identifier fix](docs/inventory-v15-dev2-rc5.md). Native validation pending.

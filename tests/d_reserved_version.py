@@ -1,0 +1,13 @@
+"""Regression guard for the reserved D identifier reported by RC4 CI.
+Not a D parser; current source uses ordinary quoted literals/comments.
+"""
+import pathlib,re
+root=pathlib.Path(__file__).resolve().parents[1]
+tokens=re.compile(r'//[^\n]*|/\*.*?\*/|/\+.*?\+/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`|\bversion\b',re.S)
+for path in root.rglob('*.d'):
+    for match in tokens.finditer(path.read_text()):
+        if match.group()=='version':
+            # Genuine conditional compilation is allowed when followed by a condition or assignment.
+            # The current project has no such directives; require explicit review if introduced.
+            raise AssertionError(f'{path}: unreviewed version token at offset {match.start()}')
+print('D reserved version identifier regression passed')
