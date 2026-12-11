@@ -15,7 +15,7 @@ import neko.platform.moduleaccess;
 import neko.events.application.ports;
 import std.json : JSONValue;
 private JSONValue dto(Customer c) {
-    return JSONValue(["id":JSONValue(c.id),"name":JSONValue(c.name),"organization":JSONValue(c.organization),"kind":JSONValue(c.kind),"role":JSONValue(c.role),"version":JSONValue(c.version),"number":JSONValue(c.number),"status":JSONValue(c.status)]);
+    return JSONValue(["id":JSONValue(c.id),"name":JSONValue(c.name),"organization":JSONValue(c.organization),"kind":JSONValue(c.kind),"role":JSONValue(c.role),"version":JSONValue(c.revision),"number":JSONValue(c.number),"status":JSONValue(c.status)]);
 }
 void registerHttp(URLRouter router, CustomerService service, ModuleRegistry registry, IdentityService iam, AuditService audit, ModuleAccess modules, EventDispatcher events) {
 
@@ -93,10 +93,10 @@ void registerHttp(URLRouter router, CustomerService service, ModuleRegistry regi
     });
     audited(router,iam,audit,"POST","/api/v1/customers/update",(req,res){
         if(!guard(req,res,iam,"crm.customers.update"))return;
-        string id,name,kind,role,status; long version;
-        try { auto j=req.json; id=j["id"].str; name=j["name"].str; kind=j["kind"].str; role=j["role"].str; version=j["version"].get!long; if("status" in j) status=j["status"].str; }
+        string id,name,kind,role,status; long revision;
+        try { auto j=req.json; id=j["id"].str; name=j["name"].str; kind=j["kind"].str; role=j["role"].str; revision=j["version"].get!long; if("status" in j) status=j["status"].str; }
         catch(Exception){send(res,JSONValue(["error":"invalid_partner"]),400);return;}
-        try { send(res,dto(service.update(token(req),id,name,kind,role,version,res.headers.get("X-Request-ID",""),status))); }
+        try { send(res,dto(service.update(token(req),id,name,kind,role,revision,res.headers.get("X-Request-ID",""),status))); }
         catch(CustomerForbidden){send(res,JSONValue(["error":"forbidden"]),403);}
         catch(CustomerConflict){send(res,JSONValue(["error":"version_conflict"]),409);}
         catch(InvalidCustomer){send(res,JSONValue(["error":"invalid_partner"]),422);}

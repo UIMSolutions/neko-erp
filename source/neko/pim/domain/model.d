@@ -4,11 +4,11 @@ import std.string : strip;
 class InvalidProduct : Exception { this(){super("invalid_product");} }
 struct Product {
  string id, number, name, organization, kind, unit;
- long version;
+ long revision;
  string status; // empty on input means unchanged
 
  void validate() const {
-  if(!["","active","inactive","archived"].canFind(status) || !name.strip.length || name.length>200 || name.canFind('\0') || organization.length>200 || organization.canFind('\0') || !["goods","service","material","assembly"].canFind(kind) || !["EA","KG","M","L","H"].canFind(unit) || version<0 || version==long.max) throw new InvalidProduct;
+  if(!["","active","inactive","archived"].canFind(status) || !name.strip.length || name.length>200 || name.canFind('\0') || organization.length>200 || organization.canFind('\0') || !["goods","service","material","assembly"].canFind(kind) || !["EA","KG","M","L","H"].canFind(unit) || revision<0 || revision==long.max) throw new InvalidProduct;
  }
 }
 unittest {

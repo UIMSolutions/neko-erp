@@ -27,6 +27,6 @@ unittest {
 
 // Manifest metadata is independent of the web framework.
 struct ModuleManifest {
-    string id, version, titleKey;
+    string id, revision, titleKey;
     string[] dependencies, permissions, navigationKeys, helpKeys, eventTypes;
 }

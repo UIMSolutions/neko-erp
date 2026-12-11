@@ -16,7 +16,7 @@ struct PurchaseOrder {
  string requisitionId, supplierQuoteId, awardReason;
  string id, number, organization, supplier, supplierName, currency;
  long supplierVersion, created;
- string status="draft", cancellationReason; long version=1;
+ string status="draft", cancellationReason; long revision=1;
  PurchaseLine[] lines;
  long total() const {
   if(!lines.length||lines.length>20||!["EUR","USD","GBP","CHF"].canFind(currency))throw new InvalidPurchase;
@@ -33,9 +33,9 @@ unittest {
  o.lines=[];foreach(i;0..10){import std.conv : to;l.product=to!string(i);l.quantity=1000000;l.amountMinor=1000000000000L;o.lines~=l;}assertThrown!InvalidPurchase(o.total());
 }
 
-void validatePurchaseTransition(string target,string reason,long version){
+void validatePurchaseTransition(string target,string reason,long revision){
  import std.string : strip;
- if(version<1||version==long.max||!["released","cancelled"].canFind(target)||reason.length>500||reason.canFind('\0')||(target=="cancelled"?!reason.strip.length:reason.length!=0))throw new InvalidPurchase;
+ if(revision<1||revision==long.max||!["released","cancelled"].canFind(target)||reason.length>500||reason.canFind('\0')||(target=="cancelled"?!reason.strip.length:reason.length!=0))throw new InvalidPurchase;
 }
 unittest {
  import std.exception : assertThrown;

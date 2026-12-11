@@ -16,13 +16,13 @@ final class PostgresQuotations : QuotationStore {
  SalesOrder[] list(AccessFilter f){SalesOrder[] result;if(!f.granted||!f.tenant.length)return result;
   foreach(org;f.organizations)foreach(r;db.scopedQuery(f.tenant,"SELECT id,number,organization,customer,customer_name,currency,created,valid_until,status,version,issuer,billing_address,shipping_address FROM sales_quotations WHERE tenant=$1 AND organization=$2 ORDER BY created DESC,id LIMIT 100",[f.tenant,org])){
    if(!f.allows(Resource(f.tenant,r[2],r[0])))continue;
-   SalesOrder o;o.id=r[0];o.number=r[1];o.organization=r[2];o.customer=r[3];o.customerName=r[4];o.currency=r[5];o.created=to!long(r[6]);o.validUntil=to!long(r[7]);o.status=r[8];o.version=to!long(r[9]);
+   SalesOrder o;o.id=r[0];o.number=r[1];o.organization=r[2];o.customer=r[3];o.customerName=r[4];o.currency=r[5];o.created=to!long(r[6]);o.validUntil=to!long(r[7]);o.status=r[8];o.revision=to!long(r[9]);
    o.addresses=DocumentAddresses(r[10],r[11],r[12]);
    foreach(l;db.scopedQuery(f.tenant,"SELECT product,product_number,product_name,unit,price_id,quantity,amount_minor,tax_code,tax_starts,tax_bps,discount_bps FROM sales_quotation_lines WHERE tenant=$1 AND order_id=$2 ORDER BY line_no",[f.tenant,o.id]))o.lines~=OrderLine(l[0],l[1],l[2],l[3],l[4],to!long(l[5]),to!long(l[6]),0,0,l[7],to!long(l[8]),to!long(l[9]),to!long(l[10]));
    result~=o;
   }return result;
  }
- string transition(AccessFilter read,AccessFilter write,AccessFilter orderCreate,string id,string target,long version,string orderId,string correlation){
+ string transition(AccessFilter read,AccessFilter write,AccessFilter orderCreate,string id,string target,long revision,string orderId,string correlation){
   import std.datetime : Clock;
   string number;auto tenant=write.tenant;
   if(!tenant.length||!write.actor.length||!correlation.length)throw new OrderForbidden;
@@ -32,7 +32,7 @@ final class PostgresQuotations : QuotationStore {
    auto r=rows[0];auto resource=Resource(tenant,r[0],id);
    if(!read.allows(resource)||!write.allows(resource))throw new OrderForbidden;
    auto now=Clock.currTime.toUnixTime();
-   if(to!long(r[3])!=version||!((r[2]=="draft"&&target=="released")||(r[2]=="released"&&(target=="rejected"||target=="converted"))))throw new OrderConflict;
+   if(to!long(r[3])!=revision||!((r[2]=="draft"&&target=="released")||(r[2]=="released"&&(target=="rejected"||target=="converted"))))throw new OrderConflict;
    if(target!="rejected"&&now>=to!long(r[4]))throw new OrderConflict;
    if(target=="converted"){
     if(!orderCreate.allows(Resource(tenant,r[0])))throw new OrderForbidden;
@@ -45,7 +45,7 @@ final class PostgresQuotations : QuotationStore {
     db.scopedQuery(tenant,"INSERT INTO sales_order_lines(tenant,order_id,line_no,product,product_number,product_name,unit,price_id,quantity,amount_minor,tax_code,tax_starts,tax_bps,discount_bps) SELECT tenant,$3,line_no,product,product_number,product_name,unit,price_id,quantity,amount_minor,tax_code,tax_starts,tax_bps,discount_bps FROM sales_quotation_lines WHERE tenant=$1 AND order_id=$2",[tenant,id,orderId]);
     events.append(IntegrationEvent(randomUUID().toString(),tenant,"sales.order.created.v1",JSONValue(["id":orderId,"number":number]).toString()));
    }
-   if(db.scopedQuery(tenant,"UPDATE sales_quotations SET status=$3,version=version+1 WHERE tenant=$1 AND id=$2 AND version=$4 AND status=$5 RETURNING id",[tenant,id,target,to!string(version),r[2]]).length!=1)throw new OrderConflict;
+   if(db.scopedQuery(tenant,"UPDATE sales_quotations SET status=$3,version=version+1 WHERE tenant=$1 AND id=$2 AND version=$4 AND status=$5 RETURNING id",[tenant,id,target,to!string(revision),r[2]]).length!=1)throw new OrderConflict;
    auto action="sales.quotation."~target;
    db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,write.actor,action,"business","committed",correlation,to!string(now)]);
    events.append(IntegrationEvent(randomUUID().toString(),tenant,action~".v1",JSONValue(["id":id,"number":r[1],"orderNumber":number]).toString()));

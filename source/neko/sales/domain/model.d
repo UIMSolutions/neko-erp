@@ -17,7 +17,7 @@ struct SalesOrder {
  long customerVersion, created;
  long validUntil; // quotations only
  string status="draft", cancellationReason;
- long version=1;
+ long revision=1;
  DocumentAddresses addresses;
  OrderLine[] lines;
  bool calculated() const { return lines.length>0 && lines[0].taxCode.length>0; }
@@ -32,8 +32,8 @@ unittest {
 }
 
 bool validOrderTransition(string from,string target){return from=="draft" && (target=="released" || target=="cancelled");}
-void validateOrderTransition(string target,string reason,long version){
- if(version<1 || version==long.max || !(target=="released"||target=="cancelled") || reason.length>500 || reason.canFind('\0') || (target=="cancelled" ? !reason.length : reason.length!=0))throw new InvalidOrder;
+void validateOrderTransition(string target,string reason,long revision){
+ if(revision<1 || revision==long.max || !(target=="released"||target=="cancelled") || reason.length>500 || reason.canFind('\0') || (target=="cancelled" ? !reason.length : reason.length!=0))throw new InvalidOrder;
 }
 unittest {assert(validOrderTransition("draft","released"));assert(validOrderTransition("draft","cancelled"));assert(!validOrderTransition("released","cancelled"));}
 

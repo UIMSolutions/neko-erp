@@ -8,8 +8,8 @@ import neko.audit.application.service;
 import neko.audit.adapters.http : audited;
 import neko.authorization.domain.model : Resource;
 import std.json : JSONValue;
-private JSONValue dto(Warehouse w){return JSONValue(["id":JSONValue(w.id),"number":JSONValue(w.number),"name":JSONValue(w.name),"organization":JSONValue(w.organization),"status":JSONValue(w.status),"version":JSONValue(w.version)]);}
-private JSONValue dto(Location l){return JSONValue(["id":JSONValue(l.id),"number":JSONValue(l.number),"warehouseId":JSONValue(l.warehouseId),"parentId":JSONValue(l.parentId),"name":JSONValue(l.name),"kind":JSONValue(l.kind),"status":JSONValue(l.status),"version":JSONValue(l.version)]);}
+private JSONValue dto(Warehouse w){return JSONValue(["id":JSONValue(w.id),"number":JSONValue(w.number),"name":JSONValue(w.name),"organization":JSONValue(w.organization),"status":JSONValue(w.status),"version":JSONValue(w.revision)]);}
+private JSONValue dto(Location l){return JSONValue(["id":JSONValue(l.id),"number":JSONValue(l.number),"warehouseId":JSONValue(l.warehouseId),"parentId":JSONValue(l.parentId),"name":JSONValue(l.name),"kind":JSONValue(l.kind),"status":JSONValue(l.status),"version":JSONValue(l.revision)]);}
 void registerInventory(URLRouter router,IdentityService iam,AuditService audit,InventoryService inventory){
  audited(router,iam,audit,"GET","/api/v1/stock-movements",(req,res){
  auto k=token(req);if(!iam.principal(k).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}if(inventory is null){send(res,JSONValue(["error":"postgres_required"]),409);return;}

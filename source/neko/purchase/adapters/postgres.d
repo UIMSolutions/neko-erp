@@ -17,20 +17,20 @@ final class PostgresPurchase : PurchaseStore {
  PurchaseOrder[] list(AccessFilter f){PurchaseOrder[] result;if(!f.granted||!f.tenant.length)return result;
   foreach(org;f.organizations)foreach(r;db.scopedQuery(f.tenant,"SELECT id,number,organization,supplier,supplier_name,currency,created,status,version,cancellation_reason,coalesce(requisition_id,''),coalesce(supplier_quote_id,''),award_reason FROM purchase_orders WHERE tenant=$1 AND organization=$2 ORDER BY created DESC,id LIMIT 100",[f.tenant,org])){
    if(!f.allows(Resource(f.tenant,r[2],r[0])))continue;
-   PurchaseOrder o;o.id=r[0];o.number=r[1];o.organization=r[2];o.supplier=r[3];o.supplierName=r[4];o.currency=r[5];o.created=to!long(r[6]);o.status=r[7];o.version=to!long(r[8]);o.cancellationReason=r[9];o.requisitionId=r[10];o.supplierQuoteId=r[11];o.awardReason=r[12];
+   PurchaseOrder o;o.id=r[0];o.number=r[1];o.organization=r[2];o.supplier=r[3];o.supplierName=r[4];o.currency=r[5];o.created=to!long(r[6]);o.status=r[7];o.revision=to!long(r[8]);o.cancellationReason=r[9];o.requisitionId=r[10];o.supplierQuoteId=r[11];o.awardReason=r[12];
    foreach(l;db.scopedQuery(f.tenant,"SELECT product,product_number,product_name,unit,coalesce(price_id,''),relation_id,supplier_sku,quantity,amount_minor,lead_days,minimum FROM purchase_order_lines WHERE tenant=$1 AND order_id=$2 ORDER BY line_no",[f.tenant,o.id]))o.lines~=PurchaseLine(l[0],l[1],l[2],l[3],l[4],l[5],l[6],to!long(l[7]),to!long(l[8]),to!long(l[9]),to!long(l[10]),0,0,0);
    result~=o;
   }return result;
  }
- void transition(AccessFilter read,AccessFilter write,string id,string target,string reason,long version,string correlation){
-  validatePurchaseTransition(target,reason,version);
+ void transition(AccessFilter read,AccessFilter write,string id,string target,string reason,long revision,string correlation){
+  validatePurchaseTransition(target,reason,revision);
   auto tenant=read.tenant;if(!tenant.length||write.tenant!=tenant||!write.actor.length||!correlation.length)throw new PurchaseForbidden;
   db.transaction({
    auto rows=db.scopedQuery(tenant,"SELECT organization,number,supplier,status,version FROM purchase_orders WHERE tenant=$1 AND id=$2 FOR UPDATE",[tenant,id]);
    if(rows.length!=1)throw new PurchaseForbidden;
    auto r=rows[0];auto resource=Resource(tenant,r[0],id);
    if(!read.allows(resource)||!write.allows(resource))throw new PurchaseForbidden;
-   if(r[3]!="draft"||to!long(r[4])!=version)throw new PurchaseConflict;
+   if(r[3]!="draft"||to!long(r[4])!=revision)throw new PurchaseConflict;
    if(target=="released"){
     if(db.scopedQuery(tenant,"SELECT id FROM crm_customers WHERE tenant=$1 AND id=$2 AND organization=$3 AND status='active' AND partner_role IN ('supplier','both') FOR SHARE",[tenant,r[2],r[0]]).length!=1)throw new PurchaseConflict;
     auto lines=db.scopedQuery(tenant,"SELECT product,relation_id,quantity FROM purchase_order_lines WHERE tenant=$1 AND order_id=$2 ORDER BY product",[tenant,id]);
@@ -40,33 +40,33 @@ final class PostgresPurchase : PurchaseStore {
      if(db.scopedQuery(tenant,"SELECT id FROM pim_suppliers WHERE tenant=$1 AND product=$2 AND id=$3 AND partner=$4 AND minimum<=$5 FOR SHARE",[tenant,l[0],l[1],r[2],l[2]]).length!=1)throw new PurchaseConflict;
     }
    }
-   if(db.scopedQuery(tenant,"UPDATE purchase_orders SET status=$3,cancellation_reason=$4,version=version+1 WHERE tenant=$1 AND id=$2 AND version=$5 AND status='draft' AND organization=$6 RETURNING id",[tenant,id,target,reason,to!string(version),r[0]]).length!=1)throw new PurchaseConflict;
+   if(db.scopedQuery(tenant,"UPDATE purchase_orders SET status=$3,cancellation_reason=$4,version=version+1 WHERE tenant=$1 AND id=$2 AND version=$5 AND status='draft' AND organization=$6 RETURNING id",[tenant,id,target,reason,to!string(revision),r[0]]).length!=1)throw new PurchaseConflict;
    auto action="purchase.order."~target;
    db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,write.actor,action,"business","committed",correlation,to!string(Clock.currTime.toUnixTime())]);
    events.append(IntegrationEvent(randomUUID().toString(),tenant,action~".v1",JSONValue(["id":id,"number":r[1]]).toString()));
   });
  }
- private string[] source(AccessFilter read,AccessFilter convert,string id,long version,bool lock){
+ private string[] source(AccessFilter read,AccessFilter convert,string id,long revision,bool lock){
   if(!read.tenant.length||read.tenant!=convert.tenant||read.actor!=convert.actor||!read.actor.length)throw new PurchaseForbidden;
   auto rows=db.scopedQuery(read.tenant,"SELECT organization,number,status,version FROM purchase_requisitions WHERE tenant=$1 AND id=$2"~(lock?" FOR UPDATE":""),[read.tenant,id]);
   if(rows.length!=1)throw new PurchaseForbidden;
   auto r=rows[0];auto resource=Resource(read.tenant,r[0],id);
   if(!read.allows(resource)||!convert.allows(resource))throw new PurchaseForbidden;
-  if(r[2]!="approved"||to!long(r[3])!=version)throw new PurchaseConflict;
+  if(r[2]!="approved"||to!long(r[3])!=revision)throw new PurchaseConflict;
   return r;
  }
- PurchaseRequestLine[] demand(AccessFilter read,AccessFilter convert,string id,long version){
-  source(read,convert,id,version,false);PurchaseRequestLine[] result;
+ PurchaseRequestLine[] demand(AccessFilter read,AccessFilter convert,string id,long revision){
+  source(read,convert,id,revision,false);PurchaseRequestLine[] result;
   foreach(l;db.scopedQuery(read.tenant,"SELECT product,quantity FROM purchase_requisition_lines WHERE tenant=$1 AND requisition_id=$2 ORDER BY line_no",[read.tenant,id]))result~=PurchaseRequestLine(l[0],to!long(l[1]));
   return result;
  }
- PurchaseOrder create(string tenant,PurchaseOrder o,string actor,string correlation,AccessFilter read=AccessFilter.init,AccessFilter convert=AccessFilter.init,long version=0){
+ PurchaseOrder create(string tenant,PurchaseOrder o,string actor,string correlation,AccessFilter read=AccessFilter.init,AccessFilter convert=AccessFilter.init,long revision=0){
   auto total=o.total();if(!tenant.length||!actor.length||!correlation.length)throw new PurchaseForbidden;
   db.transaction({
    string[] req;
    if(o.requisitionId.length){
     if(read.tenant!=tenant||convert.tenant!=tenant||read.actor!=actor||convert.actor!=actor)throw new PurchaseForbidden;
-    req=source(read,convert,o.requisitionId,version,true);
+    req=source(read,convert,o.requisitionId,revision,true);
     if(req[0]!=o.organization)throw new PurchaseConflict;
     auto demandRows=db.scopedQuery(tenant,"SELECT product,quantity,unit FROM purchase_requisition_lines WHERE tenant=$1 AND requisition_id=$2 ORDER BY line_no",[tenant,o.requisitionId]);
     if(demandRows.length!=o.lines.length)throw new PurchaseConflict;
@@ -87,13 +87,13 @@ final class PostgresPurchase : PurchaseStore {
    db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,actor,"purchase.order.created","business","committed",correlation,to!string(o.created)]);
    events.append(IntegrationEvent(randomUUID().toString(),tenant,"purchase.order.created.v1",JSONValue(["id":o.id,"number":o.number]).toString()));
    if(o.requisitionId.length){
-    if(db.scopedQuery(tenant,"UPDATE purchase_requisitions SET status='converted',version=version+1 WHERE tenant=$1 AND id=$2 AND status='approved' AND version=$3 RETURNING id",[tenant,o.requisitionId,to!string(version)]).length!=1)throw new PurchaseConflict;
+    if(db.scopedQuery(tenant,"UPDATE purchase_requisitions SET status='converted',version=version+1 WHERE tenant=$1 AND id=$2 AND status='approved' AND version=$3 RETURNING id",[tenant,o.requisitionId,to!string(revision)]).length!=1)throw new PurchaseConflict;
     db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,actor,"purchase.requisition.converted","business","committed",correlation,to!string(o.created)]);
     events.append(IntegrationEvent(randomUUID().toString(),tenant,"purchase.requisition.converted.v1",JSONValue(["id":o.requisitionId,"number":req[1],"orderId":o.id,"orderNumber":o.number]).toString()));
    }
   });return o;
  }
- PurchaseOrder award(AccessFilter[] f,string id,long version,string reason,string orderId,string correlation){
+ PurchaseOrder award(AccessFilter[] f,string id,long revision,string reason,string orderId,string correlation){
   if(f.length!=9||!correlation.length)throw new PurchaseForbidden;
   auto t=f[0].tenant,actor=f[0].actor;
   foreach(a;f)if(!a.granted||a.tenant!=t||a.actor!=actor||!t.length||!actor.length)throw new PurchaseForbidden;
@@ -101,7 +101,7 @@ final class PostgresPurchase : PurchaseStore {
   db.transaction({
    auto q=db.scopedQuery(t,"SELECT q.requisition_id,q.rfq_id,q.supplier,q.currency,q.valid_until,q.total_minor,r.organization,q.number FROM purchase_supplier_quotes q JOIN purchase_rfqs r ON r.tenant=q.tenant AND r.id=q.rfq_id WHERE q.tenant=$1 AND q.id=$2",[t,id]);
    if(q.length!=1)throw new PurchaseForbidden;
-   auto a=q[0];auto req=source(f[3],f[4],a[0],version,true);
+   auto a=q[0];auto req=source(f[3],f[4],a[0],revision,true);
    auto org=req[0];
    if(org!=a[6]||!f[0].allows(Resource(t,org,id))||!f[1].allows(Resource(t,org,id))||!f[2].allows(Resource(t,org,a[1]))||!f[5].allows(Resource(t,org,orderId))||!f[6].allows(Resource(t,org,a[2])))throw new PurchaseForbidden;
    o.created=Clock.currTime.toUnixTime();if(o.created>=to!long(a[4]))throw new PurchaseConflict;
@@ -121,7 +121,7 @@ final class PostgresPurchase : PurchaseStore {
    o.number="PO-"~to!string(numbers.next(t,"purchase_order"));
    db.scopedQuery(t,"INSERT INTO purchase_orders(tenant,id,number,organization,supplier,supplier_name,currency,created,total_minor,requisition_id,supplier_quote_id,award_reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[t,o.id,o.number,org,o.supplier,o.supplierName,o.currency,to!string(o.created),to!string(total),o.requisitionId,id,reason]);
    foreach(i,l;o.lines)db.scopedQuery(t,"INSERT INTO purchase_order_lines(tenant,order_id,line_no,supplier,product,product_number,product_name,unit,price_id,relation_id,supplier_sku,quantity,amount_minor,lead_days,minimum) VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL,$9,$10,$11,$12,$13,$14)",[t,o.id,to!string(i+1),o.supplier,l.product,l.number,l.name,l.unit,l.relationId,l.supplierSku,to!string(l.quantity),to!string(l.amountMinor),to!string(l.leadDays),to!string(l.minimum)]);
-   if(db.scopedQuery(t,"UPDATE purchase_requisitions SET status='converted',version=version+1 WHERE tenant=$1 AND id=$2 AND status='approved' AND version=$3 RETURNING id",[t,o.requisitionId,to!string(version)]).length!=1)throw new PurchaseConflict;
+   if(db.scopedQuery(t,"UPDATE purchase_requisitions SET status='converted',version=version+1 WHERE tenant=$1 AND id=$2 AND status='approved' AND version=$3 RETURNING id",[t,o.requisitionId,to!string(revision)]).length!=1)throw new PurchaseConflict;
    foreach(action;["purchase.order.created","purchase.requisition.converted","purchase.supplierquote.awarded"]){
     db.scopedQuery(t,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[t,actor,action,"business","committed",correlation,to!string(o.created)]);
     string[string] payload=["id":o.id,"number":o.number,"orderId":o.id,"orderNumber":o.number,"requisitionId":o.requisitionId,"supplierQuoteId":id];

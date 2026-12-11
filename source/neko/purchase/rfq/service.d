@@ -14,7 +14,7 @@ final class RfqService {
  Rfq[] list(string token){return store.list(checked(token,"purchase.rfqs.read"),checked(token,"purchase.requisitions.read"));}
  Rfq create(string token,string requisition,string[] suppliers,long deadline,string correlation){
  auto f=checked(token,"purchase.rfqs.create"),d=checked(token,"purchase.requisitions.read");Rfq r;r.id=ids.next();r.requisitionId=requisition;r.created=Clock.currTime.toUnixTime();r.deadline=deadline;validateRfq(requisition,suppliers,r.created,deadline);
- auto partners=customers.list(token);foreach(id;suppliers){bool found;foreach(c;partners)if(c.id==id){found=true;if(c.status!="active"||(c.role!="supplier"&&c.role!="both"))throw new InvalidRfq;r.suppliers~=InvitedSupplier(c.id,c.name,c.version);break;}if(!found)throw new RfqForbidden;}
+ auto partners=customers.list(token);foreach(id;suppliers){bool found;foreach(c;partners)if(c.id==id){found=true;if(c.status!="active"||(c.role!="supplier"&&c.role!="both"))throw new InvalidRfq;r.suppliers~=InvitedSupplier(c.id,c.name,c.revision);break;}if(!found)throw new RfqForbidden;}
  return store.create(f,d,r,correlation);
  }
 }

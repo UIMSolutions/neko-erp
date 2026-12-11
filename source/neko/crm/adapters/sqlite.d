@@ -51,7 +51,7 @@ final class SqliteCustomers : CustomerRepository {
         return c;
     }
     bool update(string tenant, Customer c, string actor, string correlation) {
-        return execute("UPDATE crm_customers SET name=?,partner_kind=?,partner_role=?,version=version+1,status=? WHERE tenant=? AND id=? AND organization=? AND version=? RETURNING id,name,organization,partner_kind,partner_role,version,status",[c.name,c.kind,c.role,c.status,tenant,c.id,c.organization,to!string(c.version)],true).length==1;
+        return execute("UPDATE crm_customers SET name=?,partner_kind=?,partner_role=?,version=version+1,status=? WHERE tenant=? AND id=? AND organization=? AND version=? RETURNING id,name,organization,partner_kind,partner_role,version,status",[c.name,c.kind,c.role,c.status,tenant,c.id,c.organization,to!string(c.revision)],true).length==1;
     }
     Customer[] list(AccessFilter filter) {
         Customer[] result;

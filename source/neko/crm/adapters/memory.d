@@ -12,8 +12,8 @@ final class MemoryCustomers : CustomerRepository {
     }
     synchronized bool update(string tenant, Customer c, string actor, string correlation) {
         auto rows=tenant in customers;
-        if(rows !is null) foreach(ref old; *rows) if(old.id==c.id && old.organization==c.organization && old.version==c.version) {
-            old=Customer(c.id,c.name,c.organization,c.kind,c.role,c.version+1,old.number,c.status); return true;
+        if(rows !is null) foreach(ref old; *rows) if(old.id==c.id && old.organization==c.organization && old.revision==c.revision) {
+            old=Customer(c.id,c.name,c.organization,c.kind,c.role,c.revision+1,old.number,c.status); return true;
         }
         return false;
     }
