@@ -6,32 +6,36 @@ import neko.authorization.domain.model;
 import std.uuid : randomUUID;
 final class MemoryCustomers : CustomerRepository {
     private Customer[][string] customers;
-    synchronized Customer save(string tenant, Customer customer, string actor="", string correlation="") {
+    override Customer save(string tenant, Customer customer, string actor="", string correlation="") { synchronized(this) {
         customers[tenant] ~= customer;
         return customer;
-    }
-    synchronized bool update(string tenant, Customer c, string actor, string correlation) {
+    }}
+    override bool update(string tenant, Customer c, string actor, string correlation) { synchronized(this) {
         auto rows=tenant in customers;
         if(rows !is null) foreach(ref old; *rows) if(old.id==c.id && old.organization==c.organization && old.revision==c.revision) {
             old=Customer(c.id,c.name,c.organization,c.kind,c.role,c.revision+1,old.number,c.status); return true;
         }
         return false;
-    }
-    synchronized Customer[] list(AccessFilter filter) {
+    }}
+    override Customer[] list(AccessFilter filter) { synchronized(this) {
         Customer[] result;
         auto found = filter.tenant in customers;
         if (found !is null) foreach(c; *found)
             if(filter.allows(Resource(filter.tenant,c.organization,c.id))) result ~= c;
         return result;
-    }
+    }}
 }
 final class UuidGenerator : IdGenerator {
     string next() { return randomUUID().toString(); }
 }
 unittest {
-    auto repo = new MemoryCustomers;
+    CustomerRepository repo = new MemoryCustomers;
     auto c = Customer("1", "ACME", "sales");
     repo.save("a", c);
     assert(repo.list(AccessFilter("a","read",true,["sales"]))[0].id == c.id);
     assert(repo.list(AccessFilter("b","read",true,["sales"])).length == 0);
+    c.name = "Updated";
+    assert(repo.update("a", c, "actor", "request"));
+    assert(!repo.update("a", c, "actor", "request"));
+    assert(repo.list(AccessFilter("a","read",true,["sales"]))[0].name == "Updated");
 }
