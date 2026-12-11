@@ -1,4 +1,4 @@
-# Neko ERP v1.5 Dev2 RC5 — D compiler identifier fix (pending)
+# Neko ERP v1.5 Dev2 RC6 — D compiler identifier fix (pending)
 
 Release candidate, NOT production-ready. See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Current PostgreSQL schema: 040. Earlier sections below are historical notes, not the current feature matrix.
 
@@ -79,9 +79,9 @@ connections bypass RLS. Connection pooling and production validation remain open
 
 See [RC4 documentation](docs/events-notifications-rc4.md). PostgreSQL migration 005 adds personal notifications and indexes. Reapply runtime grants after migrating. Enable the experimental timer with `NEKO_OUTBOX_WORKER=1`; default manual dispatch. The Tabler header polls authenticated inbox data every 15 seconds. CRM creation, business audit and outbox write share a PostgreSQL transaction. Failed-event administration is available on the module page. vibe.d stays pinned to 0.10.7. Build and database integration remain unverified. SQLite retains the previous session messages. WebSockets and optimistic locking are not implemented.
 
-## RC5 – Infrastructure & Concurrency
+## RC6 – Infrastructure & Concurrency
 
-See [RC5 infrastructure documentation](docs/infrastructure-rc5.md). `NEKO_PG_POOL_SIZE` selects a thread-affine bounded lazy PostgreSQL pool (default 4, range 1–32). Transactions pin a connection to the current fiber; connections are reset or discarded on return. No automatic replay. Sessions expire after 30 minutes of API inactivity or eight hours absolute. Existing notification polling counts as activity. No new migration. Optimistic locking and persistent sessions remain open. The exact vibe-d 0.10.7 pin is unchanged. Build and live database validation remain outstanding.
+See [RC6 infrastructure documentation](docs/infrastructure-rc5.md). `NEKO_PG_POOL_SIZE` selects a thread-affine bounded lazy PostgreSQL pool (default 4, range 1–32). Transactions pin a connection to the current fiber; connections are reset or discarded on return. No automatic replay. Sessions expire after 30 minutes of API inactivity or eight hours absolute. Existing notification polling counts as activity. No new migration. Optimistic locking and persistent sessions remain open. The exact vibe-d 0.10.7 pin is unchanged. Build and live database validation remain outstanding.
 
 ## RC6
 See [Advanced Platform Services](docs/platform-services-rc6.md) for migration 006, profile preferences, inbox pagination and limitations. Exact vibe.d 0.10.7 retained.
@@ -196,5 +196,5 @@ See [RC3 migration runner validation](docs/inventory-v15-dev2-rc3.md). Native ex
 ## Inventory Dev2 RC4
 See [CI healthcheck fix](docs/inventory-v15-dev2-rc4.md). Native validation pending.
 
-## Inventory Dev2 RC5
+## Inventory Dev2 RC6
 See [compiler identifier fix](docs/inventory-v15-dev2-rc5.md). Native validation pending.
