@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    environment:
+      NEKO_ADMIN_PASSWORD: ${NEKO_ADMIN_PASSWORD:?Set NEKO_ADMIN_PASSWORD}
+      NEKO_PG_DSN: ${NEKO_PG_DSN:?Set NEKO_PG_DSN for postgres service}
+      NEKO_PG_SKIP_MIGRATIONS: ${NEKO_PG_SKIP_MIGRATIONS:-0}
+      NEKO_PG_POOL_SIZE: ${NEKO_PG_POOL_SIZE:-4}
+      NEKO_OUTBOX_WORKER: ${NEKO_OUTBOX_WORKER:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8080:8080'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

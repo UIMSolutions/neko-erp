@@ -1,0 +1,11 @@
+# CSV exchange (Dev7)
+
+Fixed header `name,organization,kind,role` (case sensitive), UTF-8, optional BOM, comma delimiter, LF or CRLF, quoted fields and doubled quotes. Maximum 100 input records and 256 KiB of decoded CSV. Export capped at 1 MiB; existing repository still loads all visible partners. Empty organization is permitted only with matching scope. No field mapping, financial data, custom fields, or update imports. No new migration.
+
+GET `/api/v1/exchange/export` returns JSON `{csv: ...}`; POST `/api/v1/exchange/import` accepts `{csv: ..., dryRun: true|false}`. Import requires import, create and read access; export requires export and read access. The existing scoped customer service is reused. Extra rights use organization scope and explicit denies. Both endpoints use existing HTTP audit wrapper. PostgreSQL customer creation retains its transaction including number, audit and outbox.
+
+Dry run and commit both validate all rows before writing. Duplicate detection is advisory (same lowercased name and organization among visible existing records or within file). It is not a uniqueness constraint and cannot prevent concurrent duplicate imports. Invalid or duplicate rows block the entire initial write phase. After validation each row commits independently; first exception stops processing, returns `failed_or_unknown` and `not_attempted` for following rows. Do not retry blindly, especially following connection loss. `ready` is not a persisted result. Row numbers count logical CSV records, including header. No batch atomicity, idempotency key or saved import job.
+
+Export quotes every cell, doubles quotes, prefixes formula-like cells with an apostrophe (including leading whitespace before formula operators and leading tab/newline). This modifies data deliberately and is not a lossless round trip; spreadsheet handling varies, so import as text. Export includes only four basic fields, not numbers, IDs or finance/contact/custom fields. UI uses JSON API and a browser-generated download. No raw CSV upload endpoint; paste CSV into textarea. Server checks decoded CSV size after JSON parsing, not a transport-level request size cap.
+
+D parser unit tests and HTTP integration tests included, not executed locally without DUB/compiler/database. No production release.

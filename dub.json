@@ -1,0 +1,19 @@
+{
+  "name": "neko-erp",
+  "description": "Neko ERP modular platform",
+  "targetType": "executable",
+  "dependencies": {
+    "vibe-d": "0.10.7"
+  },
+  "sourcePaths": [
+    "source"
+  ],
+  "stringImportPaths": [
+    "web"
+  ],
+  "libs": [
+    "sqlite3",
+    "sodium",
+    "pq"
+  ]
+}

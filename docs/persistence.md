@@ -1,0 +1,11 @@
+# Persistence v0.8 (development)
+PostgreSQL is selected by NEKO_PG_DSN; otherwise SQLite remains the default. Both are compiled in, so libpq-dev is required even in SQLite mode. Run from the repository root. PostgreSQL uses a single synchronous libpq connection shared by IAM, CRM and audit. No concurrent threads/fiber yields inside transactions. Not safe for public or multi-instance deployment. Migration files are trusted deployment assets, not user input. An advisory transaction lock serializes schema changes, and migration versions are checked for contiguous history. Migration and bootstrap require a dedicated empty database owned by the development account. Do not use a production superuser.
+
+## Run
+Set NEKO_POSTGRES_PASSWORD and NEKO_ADMIN_PASSWORD privately. `docker compose up -d --wait`. Set `NEKO_PG_DSN='host=127.0.0.1 dbname=neko user=neko connect_timeout=5'` and provide password through a private ~/.pgpass (0600), then `dub run`. For remote servers require verified TLS. Never commit credentials. SQLite fallback: unset NEKO_PG_DSN and set NEKO_DB. Existing SQLite records are NOT automatically transferred; switching adapters starts a separate database. Back up before changes. Sessions remain in memory.
+
+## Transaction contract
+UnitOfWork.transaction executes a synchronous callback, commits on success and rolls back on Exception. Nested transactions are rejected. Used for migrations and tenant bootstrap. No HTTP I/O, external side effects or caught SQL errors inside a callback. Shared connection enables future cross-module transactions, but business mutations and HTTP audit results are not yet atomic. Outbox migration creates a reserved table only; no event dispatch. RLS, optimistic locking, pooling, nonblocking worker execution and normalized IAM schema remain open. Existing application-level tenant and authorization checks are retained; they are not PostgreSQL RLS.
+
+## Validation
+Run `dub test`, then `python3 tests/smoke.py` and `python3 tests/audit.py` on a disposable instance for each adapter. PostgreSQL schema checks: after startup run `psql "$NEKO_PG_DSN" -v ON_ERROR_STOP=1 -f tests/postgres.sql` against disposable DB. Verify migration rerun and restart persistence. PostgreSQL and D execution were not available during authoring.

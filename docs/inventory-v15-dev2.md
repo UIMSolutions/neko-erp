@@ -1,0 +1,5 @@
+# Inventory v1.5 Dev2 — Stock ledger
+
+PostgreSQL schema 038. Manual signed integral movements (±1..1,000,000 base units) with mandatory reason, SM numbering, product name/unit snapshots, business audit and outbox. GET stock-balances?warehouse=...&location=... returns decimal string balances; POST stock-movements accepts warehouseId, locationId, product, quantity, reason. Requires warehouse/location/product read and stock.read or stock.post as appropriate. Active non-service products, active warehouses/locations, no posting to zone. No automatic purchase/sales integration yet.
+
+The adapter locks the location row before reading the sum and inserting; assumes PostgreSQL READ COMMITTED and all writers follow the same lock protocol. No UPDATE/DELETE grants on ledger. Direct SQL inserts can bypass nonnegative stock rule. Balance is derived, not materialized. No ledger history endpoint yet, no idempotency key, no reservations, costing, transfers or fractional units. Balances use current product name/unit; historical snapshots remain in ledger. Portable SQL tests cannot validate PostgreSQL locks/RLS or D runtime.

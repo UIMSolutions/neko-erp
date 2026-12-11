@@ -1,0 +1,10 @@
+.dub/
+neko-erp
+neko-erp.exe
+*.o
+*.obj
+.env
+
+*.sqlite3
+*.sqlite3-*
+.yamlink/

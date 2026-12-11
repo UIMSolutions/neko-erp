@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${NEKO_DISPOSABLE_TEST_DB:?Set to 1 only on disposable test environment}"
+[[ "$NEKO_DISPOSABLE_TEST_DB" == 1 ]]
+: "${NEKO_ADMIN_PASSWORD:?Set disposable test admin password}"
+python3 - <<'PYPORT'
+import socket
+with socket.socket() as s:
+    s.bind(('127.0.0.1',8080))
+PYPORT
+work=$(mktemp -d)
+pid=''
+cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$work"; }
+trap cleanup EXIT
+export NEKO_DB="$work/test.sqlite3" NEKO_BIND=127.0.0.1
+# Never run against production: caller must supply a fresh disposable PG database if configured.
+./neko-erp >"$work/server.log" 2>&1 & pid=$!
+for i in $(seq 1 60); do
+  if ! kill -0 "$pid" 2>/dev/null; then cat "$work/server.log"; exit 1; fi
+  if curl -fsS http://127.0.0.1:8080/ready >/dev/null; then break; fi
+  sleep 1
+done
+curl -fsS http://127.0.0.1:8080/ready
+timeout 180 python3 tests/security_http.py
+timeout 180 python3 tests/contributions.py
+timeout 180 python3 tests/notifications.py
+timeout 180 python3 tests/preferences.py
+timeout 180 python3 tests/smoke.py
+timeout 180 python3 tests/partners.py
+timeout 180 python3 tests/products.py
+timeout 180 python3 tests/units.py
+timeout 180 python3 tests/calculation.py
+timeout 180 python3 tests/exchange.py
+timeout 180 python3 tests/partner_details.py
+timeout 180 python3 tests/partner_relations.py
+timeout 180 python3 tests/partner_finance.py
+timeout 180 python3 tests/audit.py
+
+timeout 180 python3 tests/inventory_http.py

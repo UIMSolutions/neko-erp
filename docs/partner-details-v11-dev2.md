@@ -1,0 +1,9 @@
+# v1.1 Dev2 – addresses and contacts
+
+PostgreSQL only for this feature; existing SQLite CRM remains unchanged. Migration 008 creates a typed child table with a composite tenant/partner FK, index, RLS and constraints. Run migrations with owner and reapply scripts/postgres-runtime-grants.sql before starting with runtime role. Backup first.
+
+GET /api/v1/partner-details?partner=<uuid>&kind=address|contact returns enabled and items. POST same path accepts all fields from a GET item: empty id creates, otherwise updates with supplied version. Kind and partner cannot change on update. Address: category billing/shipping/other, street, city, two uppercase country letters, optional label/name and postal. Contact: category general/sales/purchase/finance, name, optional phone/email, preferred channel none/email/phone (chosen channel must exist). Unused fields empty. No deletion, primary-address selection, country registry or comprehensive email validation yet. No PII in HTTP audit payloads.
+
+Permissions crm.addresses.read/manage and crm.contacts.read/manage are separately scoped; parent CRM read visibility is mandatory, including deny rules. Write also requires detail read and manage. ReBAC can provide parent visibility, not detail grants. Existing admin roles receive new catalog rights; other roles require explicit grants. Detail authorization checks and writes are not yet a single transaction. SQL checks parent organization at time of write; concurrent IAM changes remain a gap. HTTP audit only. UI is a separate CRM contribution with partner and kind selectors, not a fully tabbed detail page. No pagination yet. SQLite returns enabled=false and rejects writes.
+
+Validation: tests/partner_details_sql.py runs portable DML in SQLite and does not validate PostgreSQL or RLS. tests/partner_details.py is a disposable HTTP test; requires compiled server. Framework pin remains 0.10.7. No production release.

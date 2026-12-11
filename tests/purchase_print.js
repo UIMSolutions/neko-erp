@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync('web/app.js','utf8');
+const escape=src.slice(src.indexOf('esc=v=>'),src.indexOf(', can=p=>'));
+const render=vm.runInNewContext('const '+escape+';'+src.slice(src.indexOf('function purchasePrintHtml('))+';purchasePrintHtml');
+const order={id:'o',number:'PO-1',supplierName:'<script>x</script>',organization:'org',created:1800000000,status:'released',version:2,currency:'EUR',totalMinor:'9007199254740993',supplierQuoteId:'sq',awardReason:'<img src=x>',lines:[{number:'A',name:'<b>part</b>',supplierSku:'SKU',quantity:1,unit:'EA',amountMinor:'9007199254740993',totalMinor:'9007199254740993',leadDays:4}]};
+const h=render('order',order,null,'de');assert(h.includes('90071992547409,93 EUR'));assert(h.includes('Anschriften nicht erfasst'));assert(h.includes('&lt;script&gt;'));assert(!h.includes('<script>'));assert(!h.includes('<img'));assert(h.includes('SQ ID'));
+const demand={id:'pr',number:'PR-1',lines:[{number:'A',name:'<b>part</b>',quantity:3,unit:'EA',requiredAt:1800000000}]};
+const rfq={number:'RFQ-1',requisitionId:'pr',created:1790000000,deadline:1791000000,suppliers:[{name:'<img src=x>'}],organization:'org'};
+const r=render('rfq',rfq,demand,'en');assert(r.includes('PR-1'));assert(r.includes('do not send to suppliers'));assert(r.includes('3 EA'));assert(!r.includes('<img'));assert.throws(()=>render('rfq',rfq,{...demand,id:'wrong'},'en'));
+const receipt={number:'GR-1',orderId:'o',created:1800000000,status:'draft',version:1,lines:[{lineNo:1,quantity:1}]};
+const g=render('receipt',receipt,order,'en');assert(g.includes('No stock posting'));assert(g.includes('Draft'));assert(g.includes('PO-1'));assert(g.includes('1 EA'));assert(!g.includes('<b>part'));assert.throws(()=>render('receipt',receipt,{...order,id:'wrong'},'en'));assert.throws(()=>render('receipt',{...receipt,lines:[{lineNo:2,quantity:1}]},order,'en'));
+console.log('purchase print: exact money, escaping, parent identity, missing line, status and warnings passed');

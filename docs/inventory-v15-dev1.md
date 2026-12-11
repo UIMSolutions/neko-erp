@@ -1,0 +1,5 @@
+# Inventory v1.5 Dev1
+
+PostgreSQL-only warehouse and location creation and reading. Four action permissions: inventory.warehouses.read/create, inventory.locations.read/create. Locations inherit warehouse organization; parent must already exist in the same warehouse, be active and be within the write scope. The runtime has SELECT/INSERT only; no moving, rename, delete, deactivation or version updates yet. Status/version are reserved for later lifecycle support. Number ranges inventory_warehouse and inventory_location allocate WH-/LOC- inside the creation transaction with business audit and outbox. No stock or sales/purchase posting. List results are unpaginated. Direct arbitrary SQL by privileged users is outside the hierarchy guarantee. No D/compiler or PostgreSQL validation in the authoring environment.
+
+Endpoints: GET/POST /api/v1/warehouses (name, organization); GET /api/v1/inventory-organizations; GET /api/v1/storage-locations?warehouse=UUID; POST /api/v1/storage-locations (warehouseId, parentId empty for root, name, kind).

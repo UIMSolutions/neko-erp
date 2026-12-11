@@ -1,0 +1,95 @@
+name: Kernel validation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: neko
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: neko
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U neko -d neko'
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      NEKO_ADMIN_PASSWORD: disposable-ci-admin-only
+      NEKO_DISPOSABLE_TEST_DB: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev postgresql-client
+      - name: Portable regression suite
+        run: bash scripts/validate-portable.sh
+      - name: Verify resolved framework version
+        run: |
+          dub describe --compiler=ldc2 > /tmp/neko-dub-graph.json
+          python3 scripts/verify-resolved-dependencies.py < /tmp/neko-dub-graph.json
+      - name: Retain resolved dependency graph
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-dub-graph
+          path: /tmp/neko-dub-graph.json
+      - run: dub test --compiler=ldc2
+      - run: dub build --compiler=ldc2
+      - run: bash scripts/integration.sh
+      - run: bash scripts/integration.sh
+        env:
+          NEKO_PG_DSN: host=127.0.0.1 dbname=neko user=neko password=disposable-ci-only connect_timeout=5
+      - run: |
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/postgres.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/events.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/rls.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/notifications.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/preferences.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/partner_details_rls.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/product_history.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/inventory_hardening_pg.sql
+        env:
+          PGPASSWORD: disposable-ci-only
+      - run: |
+          ldc2 -Isource tests/pool.d source/neko/persistence/adapters/postgres.d source/neko/persistence/application/ports.d -L-lpq -of=/tmp/neko-pool-test
+          /tmp/neko-pool-test
+        env:
+          NEKO_PG_DSN: host=127.0.0.1 dbname=neko user=neko password=disposable-ci-only connect_timeout=5
+      - run: docker build -t neko-erp:ci .
+      - name: Restricted runtime HTTP integration
+        env:
+          PGPASSWORD: disposable-ci-only
+        run: |
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -c "CREATE ROLE neko_runtime LOGIN PASSWORD 'disposable-runtime-ci-only'"
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f scripts/postgres-runtime-grants.sql
+          psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/inventory_runtime_pg.sql
+          PGHOST=127.0.0.1 PGUSER=neko PGDATABASE=neko python3 tests/inventory_concurrency_pg.py
+          NEKO_PG_SKIP_MIGRATIONS=1 NEKO_PG_DSN='host=127.0.0.1 dbname=neko user=neko_runtime password=disposable-runtime-ci-only connect_timeout=5' bash scripts/integration.sh
+      - name: PostgreSQL legacy inventory upgrade
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: neko
+          PGPASSWORD: disposable-ci-only
+          PGDATABASE: neko
+        run: python3 tests/inventory_upgrade_pg.py
+      - name: PostgreSQL backup and restore drill
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: neko
+          PGPASSWORD: disposable-ci-only
+          PGDATABASE: neko
+          NEKO_DISPOSABLE_TEST_DB: '1'
+        run: |
+          bash scripts/inventory-consistency.sh
+          bash scripts/postgres-restore-drill.sh
+      - name: Container runtime smoke
+        run: |
+          cid=$(docker run -d -p 127.0.0.1:8080:8080 -e NEKO_ADMIN_PASSWORD="$NEKO_ADMIN_PASSWORD" neko-erp:ci)
+          trap 'docker rm -f "$cid" >/dev/null' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/ready; then break; fi
+            sleep 1
+          done
+          python3 tests/security_http.py
+          test "$(docker exec "$cid" id -u)" = 10001

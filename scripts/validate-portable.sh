@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Portable regression suite; does not certify native D or PostgreSQL behavior.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+node --check web/app.js
+for test in tests/sales_print.js tests/purchase_print.js tests/inventory_workspace.js; do
+  node "$test"
+done
+python3 tests/manifest.py
+python3 tests/backup_sqlite.py
+for test in tests/*_sql.py; do
+  python3 "$test"
+done
+for script in scripts/*.sh; do bash -n "$script"; done
+python3 - <<'PY'
+import ast, pathlib
+for path in pathlib.Path('tests').glob('*.py'):
+    ast.parse(path.read_text(), filename=str(path))
+print('Python test syntax passed')
+PY
+printf 'Portable regression suite passed\n'

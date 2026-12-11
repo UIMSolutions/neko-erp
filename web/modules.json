@@ -1,0 +1,403 @@
+[
+  {
+    "id": "core",
+    "title": "Platform Core",
+    "version": "1.1.0-dev.8",
+    "dependencies": [],
+    "contributions": [
+      {
+        "page": "dashboard",
+        "permission": "",
+        "de": "Übersicht",
+        "en": "Dashboard",
+        "helpDe": "Startseite des Workspace.",
+        "helpEn": "Workspace home."
+      },
+      {
+        "page": "modules",
+        "permission": "modules.read",
+        "de": "Module",
+        "en": "Modules",
+        "helpDe": "Aktivierte Module verwalten.",
+        "helpEn": "Manage enabled modules."
+      },
+      {
+        "page": "help",
+        "permission": "",
+        "de": "Hilfe",
+        "en": "Help",
+        "helpDe": "Hilfe zu verfügbaren Funktionen.",
+        "helpEn": "Help for available features."
+      },
+      {
+        "page": "inbox",
+        "permission": "",
+        "de": "Posteingang",
+        "en": "Inbox",
+        "helpDe": "Gespeicherte Meldungen seitenweise anzeigen und markieren.",
+        "helpEn": "Browse and mark stored notifications."
+      },
+      {
+        "page": "preferences",
+        "permission": "",
+        "de": "Mein Profil",
+        "en": "My profile",
+        "helpDe": "Sprache, Design und automatische Aktualisierung einstellen.",
+        "helpEn": "Configure language, theme and automatic refresh."
+      }
+    ]
+  },
+  {
+    "id": "iam",
+    "title": "Identity & Access",
+    "version": "1.1.0-dev.8",
+    "dependencies": [
+      "core"
+    ],
+    "contributions": [
+      {
+        "page": "users",
+        "permission": "iam.users.read",
+        "de": "Benutzerverwaltung",
+        "en": "User management",
+        "helpDe": "Benutzer und Rollen verwalten.",
+        "helpEn": "Manage users and roles."
+      },
+      {
+        "page": "roles",
+        "permission": "iam.roles.read",
+        "de": "Rollenverwaltung",
+        "en": "Role management",
+        "helpDe": "Rollen und Scopes prüfen.",
+        "helpEn": "Review roles and scopes."
+      },
+      {
+        "page": "grants",
+        "permission": "iam.roles.manage",
+        "de": "Rollenzuweisungen",
+        "en": "Role assignments",
+        "helpDe": "Zeitlich begrenzte Rechte zuweisen.",
+        "helpEn": "Assign time-limited permissions."
+      },
+      {
+        "page": "permissions",
+        "permission": "iam.permissions.read",
+        "de": "Rechtekatalog",
+        "en": "Permissions",
+        "helpDe": "Registrierte Rechte anzeigen.",
+        "helpEn": "View registered permissions."
+      },
+      {
+        "page": "tenants",
+        "permission": "tenants.read",
+        "de": "Mandanten",
+        "en": "Tenants",
+        "helpDe": "Mandanten verwalten.",
+        "helpEn": "Manage tenants."
+      },
+      {
+        "page": "organizations",
+        "permission": "organizations.read",
+        "de": "Organisationen",
+        "en": "Organizations",
+        "helpDe": "Organisationshierarchie verwalten.",
+        "helpEn": "Manage organizational hierarchy."
+      }
+    ]
+  },
+  {
+    "id": "audit",
+    "title": "Audit & Compliance",
+    "version": "1.1.0-dev.8",
+    "dependencies": [
+      "core",
+      "iam"
+    ],
+    "contributions": [
+      {
+        "page": "audit",
+        "permission": "audit.events.read",
+        "de": "Audit & Sicherheit",
+        "en": "Audit & security",
+        "helpDe": "API-Ereignisse nachvollziehen.",
+        "helpEn": "Review API events."
+      }
+    ]
+  },
+  {
+    "id": "crm",
+    "title": "CRM",
+    "version": "1.1.0-dev.8",
+    "dependencies": [
+      "core",
+      "iam"
+    ],
+    "contributions": [
+      {
+        "page": "customers",
+        "permission": "crm.customers.read",
+        "de": "Geschäftspartner",
+        "en": "Business partners",
+        "helpDe": "Autorisierte Geschäftspartner anzeigen.",
+        "helpEn": "View authorized business partners."
+      },
+      {
+        "page": "relationships",
+        "permission": "iam.roles.manage",
+        "de": "CRM-Beziehungen",
+        "en": "CRM relationships",
+        "helpDe": "Ressourcenbeziehungen verwalten.",
+        "helpEn": "Manage resource relationships."
+      },
+      {
+        "page": "partnerDetails",
+        "permission": "crm.customers.read",
+        "de": "Adressen & Kontakte",
+        "en": "Addresses & contacts",
+        "helpDe": "Adressen und Ansprechpartner je Geschäftspartner pflegen.",
+        "helpEn": "Manage addresses and contacts for each business partner."
+      },
+      {
+        "page": "partnerRelations",
+        "permission": "crm.customers.read",
+        "de": "Partnerrollen & Beziehungen",
+        "en": "Partner roles & relationships",
+        "helpDe": "Zusätzliche Rollen und gerichtete fachliche Beziehungen pflegen.",
+        "helpEn": "Manage additional roles and directed business relationships."
+      },
+      {
+        "page": "partnerFinance",
+        "permission": "crm.customers.read",
+        "de": "Finanzstammdaten",
+        "en": "Financial master data",
+        "helpDe": "Bank-, Steuer- und Zahlungsdaten mit separaten Rechten verwalten.",
+        "helpEn": "Manage bank, tax and payment data with separate permissions."
+      },
+      {
+        "page": "customFields",
+        "permission": "crm.customfields.read",
+        "de": "Zusatzfelder",
+        "en": "Custom fields",
+        "helpDe": "Mandantenspezifische Zusatzfelder für Geschäftspartner.",
+        "helpEn": "Tenant-specific business partner fields."
+      },
+      {
+        "page": "exchange",
+        "permission": "crm.customers.read",
+        "de": "Datenimport & Export",
+        "en": "Data import & export",
+        "helpDe": "CSV-Stammdaten prüfen, importieren und exportieren.",
+        "helpEn": "Validate, import and export CSV master data."
+      }
+    ]
+  },
+  {
+    "id": "pim",
+    "title": "Product Information Management",
+    "version": "1.2.0-dev.7",
+    "dependencies": [
+      "core",
+      "iam"
+    ],
+    "contributions": [
+      {
+        "page": "products",
+        "permission": "pim.products.read",
+        "de": "Artikel",
+        "en": "Products",
+        "helpDe": "Artikelstammdaten verwalten.",
+        "helpEn": "Manage product master data."
+      },
+      {
+        "page": "categories",
+        "permission": "pim.categories.read",
+        "de": "Artikelkategorien",
+        "en": "Product categories",
+        "helpDe": "Kategoriehierarchie und Artikelzuordnungen verwalten.",
+        "helpEn": "Manage category hierarchy and product assignments."
+      },
+      {
+        "page": "units",
+        "permission": "pim.units.read",
+        "de": "Mengeneinheiten",
+        "en": "Units of measure",
+        "helpDe": "Exakte dimensionsbezogene Mengenumrechnung.",
+        "helpEn": "Exact dimensional unit conversion."
+      },
+      {
+        "page": "variants",
+        "permission": "pim.variants.read",
+        "de": "Artikelvarianten",
+        "en": "Product variants",
+        "helpDe": "Varianten mit SKU, Farbe und Größe verwalten.",
+        "helpEn": "Manage variants with SKU, color and size."
+      },
+      {
+        "page": "suppliers",
+        "permission": "pim.suppliers.read",
+        "de": "Bezugsquellen",
+        "en": "Supplier products",
+        "helpDe": "Lieferantenartikel und Beschaffungsparameter verwalten.",
+        "helpEn": "Manage supplier products and procurement parameters."
+      },
+      {
+        "page": "prices",
+        "permission": "pim.prices.read",
+        "de": "Artikelpreise",
+        "en": "Product prices",
+        "helpDe": "Artikelpreise und Mengenstaffeln verwalten.",
+        "helpEn": "Manage product prices and quantity tiers."
+      }
+    ]
+  },
+  {
+    "id": "sales",
+    "title": "Sales Management",
+    "version": "1.3.0-dev.7",
+    "dependencies": [
+      "core",
+      "iam",
+      "crm",
+      "pim"
+    ],
+    "contributions": [
+      {
+        "page": "salesOrders",
+        "permission": "sales.orders.read",
+        "de": "Kundenaufträge",
+        "en": "Sales orders",
+        "helpDe": "Auftragsentwürfe mit Preis-Snapshots anlegen.",
+        "helpEn": "Create order drafts with price snapshots."
+      },
+      {
+        "page": "quotations",
+        "permission": "sales.quotations.read",
+        "de": "Angebote",
+        "en": "Quotations",
+        "helpDe": "Angebotsentwürfe mit Gültigkeit und Preis-Snapshots.",
+        "helpEn": "Quotation drafts with validity and price snapshots."
+      },
+      {
+        "page": "salesCalculation",
+        "permission": "sales.calculation.use",
+        "de": "Belegkalkulation",
+        "en": "Sales calculation",
+        "helpDe": "Unverbindliche Positionskalkulation mit Rabatt und Steuer.",
+        "helpEn": "Non-binding line calculation with discount and tax."
+      },
+      {
+        "page": "taxRates",
+        "permission": "sales.tax.read",
+        "de": "Steuersätze",
+        "en": "Tax rates",
+        "helpDe": "Zeitabhängige Steuersätze verwalten.",
+        "helpEn": "Manage effective-dated tax rates."
+      },
+      {
+        "page": "deliveries",
+        "permission": "sales.deliveries.read",
+        "de": "Lieferbelege",
+        "en": "Delivery records",
+        "helpDe": "Teillieferungen zu freigegebenen Aufträgen erfassen (keine Lagerbuchung).",
+        "helpEn": "Record partial deliveries for released orders (no stock posting)."
+      },
+      {
+        "page": "salesReport",
+        "permission": "sales.reporting.read",
+        "de": "Vertriebsauswertung",
+        "en": "Sales report",
+        "helpDe": "Autorisierte Belegzahlen, Ausgangswerte und Lieferfortschritt.",
+        "helpEn": "Authorized document counts, base values and fulfillment progress."
+      }
+    ]
+  },
+  {
+    "id": "purchase",
+    "title": "Purchase Management",
+    "version": "1.4.0-dev.7",
+    "dependencies": [
+      "core",
+      "iam",
+      "crm",
+      "pim"
+    ],
+    "contributions": [
+      {
+        "page": "purchaseOrders",
+        "permission": "purchase.orders.read",
+        "de": "Bestellungen",
+        "en": "Purchase orders",
+        "helpDe": "Bestellentwürfe mit Lieferanten- und Preis-Snapshots.",
+        "helpEn": "Purchase drafts with supplier and price snapshots."
+      },
+      {
+        "page": "requisitions",
+        "permission": "purchase.requisitions.read",
+        "de": "Bestellanforderungen",
+        "en": "Purchase requisitions",
+        "helpDe": "Internen Bedarf erfassen und genehmigen.",
+        "helpEn": "Record and approve internal demand."
+      },
+      {
+        "page": "rfqs",
+        "permission": "purchase.rfqs.read",
+        "de": "Lieferantenanfragen",
+        "en": "Requests for quotation",
+        "helpDe": "Anfragen zu genehmigten Bedarfen erfassen (kein Versand).",
+        "helpEn": "Record requests against approved demand (no dispatch)."
+      },
+      {
+        "page": "supplierQuotes",
+        "permission": "purchase.supplierquotes.read",
+        "de": "Lieferantenangebote",
+        "en": "Supplier quotations",
+        "helpDe": "Vollständige Angebote je Anfrage und Währung vergleichen.",
+        "helpEn": "Compare complete quotations by request and currency."
+      },
+      {
+        "page": "goodsReceipts",
+        "permission": "purchase.receipts.read",
+        "de": "Wareneingänge",
+        "en": "Goods receipts",
+        "helpDe": "Teilwareneingänge zu freigegebenen Bestellungen, ohne Lagerbuchung.",
+        "helpEn": "Partial receipts for released purchase orders, without stock posting."
+      },
+      {
+        "page": "purchaseReport",
+        "permission": "purchase.reporting.read",
+        "de": "Einkaufsauswertung",
+        "en": "Purchase report",
+        "helpDe": "Autorisierte Belegzahlen, Ausgangswerte und Wareneingangsfortschritt.",
+        "helpEn": "Authorized document counts, base values and receipt progress."
+      }
+    ]
+  },
+  {
+    "id": "inventory",
+    "version": "1.5.0-dev.2.rc.2",
+    "dependencies": [
+      "core",
+      "iam",
+      "pim"
+    ],
+    "contributions": [
+      {
+        "page": "warehouses",
+        "permission": "inventory.warehouses.read",
+        "de": "Lagerverwaltung",
+        "en": "Warehouses",
+        "helpDe": "Lager und hierarchische Lagerplätze anlegen.",
+        "helpEn": "Create warehouses and hierarchical storage locations."
+      },
+      {
+        "page": "stock",
+        "permission": "inventory.stock.read",
+        "de": "Lagerbestände",
+        "en": "Stock balances",
+        "helpDe": "Bestände, Buchungen und filterbares Journal je Lagerplatz.",
+        "helpEn": "Balances, postings and filterable ledger per location."
+      }
+    ],
+    "title": "Inventory Management"
+  }
+]

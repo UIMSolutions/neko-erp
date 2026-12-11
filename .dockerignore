@@ -1,0 +1,6 @@
+.git
+.dub
+.env
+*.sqlite3*
+neko-erp
+*.o

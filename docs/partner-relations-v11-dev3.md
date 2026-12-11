@@ -1,0 +1,11 @@
+# Dev3: supplementary partner roles and directed business relationships
+
+PostgreSQL only. Migration 009 creates two tenant-scoped tables with composite foreign keys, RLS and per-record version counters. Reapply scripts/postgres-runtime-grants.sql after migration. SQLite reports the feature disabled. Exact vibe-d 0.10.7 remains pinned; build not validated.
+
+The original partner_role classification remains independent for backward compatibility. Additional roles are explicit, fixed catalog assignments (customer, supplier, prospect, carrier, service_provider, partner). Existing classifications are not backfilled. Disabling an additional role does not change the legacy classification. No automatic authorization or downstream customer/supplier profile logic derives from these assignments.
+
+Directed outgoing links (parent_company, business_partner, service_provider) require both endpoints to be visible and in scope for the relevant read/manage permission. The parent_company link points from subsidiary to parent; no tree/cycle enforcement, automatic reverse link or graph traversal. Links are separate from IAM ReBAC. starts/ends are UTC Unix seconds; zero start means immediately, zero end means unbounded. Dates are stored, not used to filter history; consumers must explicitly check active and starts <= now and (ends == 0 or now < ends). No deletion, only deactivation. Version 0 creates; positive version updates the existing identity; duplicate/stale returns 409. Kind/target immutable for a given assignment.
+
+GET /api/v1/partner-relations?partner=UUID&mode=roles|links. POST same path with partner,target (empty for roles),kind,active,starts,ends,version. Separate crm.partnerroles.read/manage and crm.partnerlinks.read/manage; parent CRM read required. Authorization snapshot is not transactional with writes; list filters target visibility in service after query. Audit is HTTP-level only. UI uses a dedicated page with raw Unix seconds for temporal fields. Default addresses, role-specific profiles, configurable catalog and graph visualization are deferred.
+
+Tests: python3 tests/partner_relations_sql.py (portable DML on SQLite); tests/partner_relations.py requires disposable HTTP installation. Neither substitutes for PostgreSQL and D runtime validation.

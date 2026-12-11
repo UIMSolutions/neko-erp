@@ -1,0 +1,7 @@
+# Delivery lifecycle (v1.3 Dev6.1)
+
+Migration 028 adds status, version and cancellation reason. Existing deliveries remain allocated as drafts; there is no evidence of shipment. Allowed transitions: draft -> released/cancelled; released -> shipped/cancelled. Shipped and cancelled are terminal. Cancellation requires a nonblank reason (max 500 bytes). All noncancelled records consume order quantities. No stock posting or actual carrier integration occurs.
+
+POST /api/v1/sales-deliveries/transition accepts orderId, id, status, version, reason. Requires sales.orders.read, sales.deliveries.read, and the matching sales.deliveries.release/ship/cancel scoped permission on the order. The adapter locks the parent order before the delivery and performs CAS, business audit and outbox append in one transaction. Permissions are obtained outside the database transaction. Direct inserts outside the repository can still bypass aggregate quantity checks. No independent shipment timestamp or order completion status. Lists remain bounded to 100. The browser prints internal delivery notes only for shipped records after refreshing authorized data; no actual PDF rendering test or separate print permission.
+
+Apply schema migration 028 and refresh runtime grants. Portable SQLite tests exercise the actual CAS and remaining-quantity SQL, not PostgreSQL locks, trigger or RLS. Node tests check print output and escaping. D/DUB, PostgreSQL and full HTTP/browser integration remain unverified. Exact vibe-d 0.10.7 remains pinned; resolution unverified. Not production-ready.
