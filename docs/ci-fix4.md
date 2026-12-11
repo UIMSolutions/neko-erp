@@ -1,0 +1,2 @@
+# CI Fix 4
+GitHub run log logs_131731758339.zip reaches D compilation with vibe-d 0.10.7. It reports a Variant ambiguity and three unimplemented CustomerRepository methods. Selectively alias the domain Variant in the HTTP adapter. Move method-level synchronization into synchronized(this) blocks to preserve locking while matching the non-shared interface signatures. Exercise the memory adapter through the interface, including stale revision and tenant rejection. No public API or schema changes. Portable suite passed; native compiler validation requires the next CI run.
