@@ -15,7 +15,7 @@ jobs:
           POSTGRES_DB: neko
         ports: ['5432:5432']
         options: >-
-          --health-cmd 'pg_isready -U neko -d neko'
+          --health-cmd "pg_isready -U neko -d neko"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       NEKO_ADMIN_PASSWORD: disposable-ci-admin-only
