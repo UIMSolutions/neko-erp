@@ -1,0 +1,2 @@
+# Dev2 RC8 — HTTP compatibility
+CI log 132109660275: scope(exit) cannot contain catch, untyped HTTP handlers resolve to void, vibe Json has no Phobos str property. Use the existing requestJson boundary (vibe JSON serialized and parsed as std.json), explicit typed HTTP delegates, and an audit result helper invoked by the scope guard. No schema or wire changes. Static tests are not native compilation. Run Kernel validation again; native build remains pending.

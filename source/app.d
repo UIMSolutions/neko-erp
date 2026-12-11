@@ -253,7 +253,7 @@ void main() {
     registerPreferences(router,iam,audit,preferences);
     registerAudit(router, iam, audit);
     registerHttp(router, customers, registry, iam, audit, moduleAccess, events);
-    router.get("/ready", (req,res) {
+    router.get("/ready", (HTTPServerRequest req, HTTPServerResponse res) {
         securityHeaders(res);
         try {
             if(pg !is null) pg.query("SELECT 1");

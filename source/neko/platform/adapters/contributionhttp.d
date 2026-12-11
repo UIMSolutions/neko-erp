@@ -24,14 +24,14 @@ void registerContributions(URLRouter router, ContributionCatalog catalog, Identi
         }
         return result;
     }
-    audited(router,iam,audit,"GET","/api/v1/contributions",(req,res){
+    audited(router,iam,audit,"GET","/api/v1/contributions",(HTTPServerRequest req, HTTPServerResponse res) {
         auto k=token(req);
         if(!iam.principal(k).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}
         JSONValue[] rows;
         foreach(c;visible(k)) rows~=JSONValue(["page":c.page,"permission":c.permission,"de":c.de,"en":c.en,"helpDe":c.helpDe,"helpEn":c.helpEn]);
         send(res,JSONValue(rows));
     });
-    audited(router,iam,audit,"GET","/api/v1/search",(req,res){
+    audited(router,iam,audit,"GET","/api/v1/search",(HTTPServerRequest req, HTTPServerResponse res) {
         auto k=token(req);
         if(!iam.principal(k).length){send(res,JSONValue(["error":"unauthorized"]),401);return;}
         auto q=req.query.get("q", "");

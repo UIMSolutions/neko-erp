@@ -30,12 +30,13 @@ void audited(URLRouter router,IdentityService iam,AuditService audit,string meth
         try { audit.record(tenant,actor,action,"attempt","pending",correlation); }
         catch(Exception) { errorResponse(res,503,"audit_unavailable");return; }
         bool failed;
-        scope(exit) {
+        void recordResult() {
             try {
                 int status=res.statusCode;
                 audit.record(tenant,actor,action,"result",failed?"internal_error":to!string(status),correlation);
             } catch(Exception) { stderr.writeln("audit_result_failed ",correlation); }
         }
+        scope(exit) recordResult();
         try { handler(req,res); }
         catch(Exception e) {
             failed=true;
@@ -48,7 +49,7 @@ void audited(URLRouter router,IdentityService iam,AuditService audit,string meth
     if(method=="GET")router.get(path,wrapped);else router.post(path,wrapped);
 }
 void registerAudit(URLRouter router,IdentityService iam,AuditService audit) {
-    audited(router,iam,audit,"GET","/api/v1/audit",(req,res){
+    audited(router,iam,audit,"GET","/api/v1/audit",(HTTPServerRequest req, HTTPServerResponse res) {
         auto k=bearer(req);auto tenant=iam.tenant(k);
         if(!tenant.length){errorResponse(res,401,"unauthorized");return;}
         if(!iam.allowed(k,"audit.events.read")){errorResponse(res,403,"forbidden");return;}

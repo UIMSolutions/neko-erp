@@ -1,4 +1,4 @@
-# Neko ERP v1.5 Dev2 RC7 — compiler interface fixes (pending)
+# Neko ERP v1.5 Dev2 RC8 — HTTP compatibility fixes (pending)
 
 Release candidate, NOT production-ready. See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Current PostgreSQL schema: 040. Earlier sections below are historical notes, not the current feature matrix.
 
