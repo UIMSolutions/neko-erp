@@ -1,4 +1,4 @@
-# Neko ERP v1.5 Dev2 RC12 — PostgreSQL backup client fix (pending CI)
+# Neko ERP v1.5 Dev2 RC13 — Container runtime diagnostics and dependencies (pending CI)
 
 Release candidate, NOT production-ready. See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Current PostgreSQL schema: 040. Earlier sections below are historical notes, not the current feature matrix.
 

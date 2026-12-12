@@ -98,12 +98,4 @@ jobs:
           bash scripts/postgres-restore-drill.sh
       - name: Container runtime smoke
         run: |
-          cid=$(docker run -d -p 127.0.0.1:8080:8080 -e NEKO_ADMIN_PASSWORD="$NEKO_ADMIN_PASSWORD" neko-erp:ci)
-          trap 'docker rm -f "$cid" >/dev/null' EXIT
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8080/ready; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:8080/ready
-          python3 tests/security_http.py
-          test "$(docker exec "$cid" id -u)" = 10001
+          bash scripts/container-smoke.sh neko-erp:ci

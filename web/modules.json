@@ -374,7 +374,7 @@
   },
   {
     "id": "inventory",
-    "version": "1.5.0-dev.2.rc.12",
+    "version": "1.5.0-dev.2.rc.13",
     "dependencies": [
       "core",
       "iam",
