@@ -19,7 +19,8 @@ else:
     call('stock-movements',body,y,403)
     query=urllib.parse.urlencode({'warehouse':w['id'],'location':l['id']})
     balances='stock-balances?'+query; history='stock-movements?'+query
-    assert call(balances,token=x)[0]['quantity']=='10'
+    balance=call(balances,token=x)[0]
+    assert balance['quantity']=='10' and balance['reserved']=='0' and balance['available']=='10'
     call(history,token=y,expected=403)
     # Separate HTTP requests start together. Database-level parallel test is separate.
     barrier=threading.Barrier(2)
@@ -32,7 +33,8 @@ else:
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         results=list(pool.map(race,['race-a','race-b']))
     assert sum(r is not None for r in results)==1,results
-    assert call(balances,token=x)[0]['quantity']=='3'
+    balance=call(balances,token=x)[0]
+    assert balance['quantity']=='3' and balance['reserved']=='0' and balance['available']=='3'
     page=call(history+'&limit=1',token=x); assert len(page['items'])==1 and page['nextId']
     page2=call(history+'&limit=1&'+urllib.parse.urlencode({'cursorId':page['nextId'],'cursorTime':page['nextTime']}),token=x)
     assert len(page2['items'])==1 and page2['items'][0]['id']!=page['items'][0]['id'] and not page2['nextId']

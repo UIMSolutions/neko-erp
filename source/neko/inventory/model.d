@@ -11,7 +11,7 @@ bool validKind(string s){return ["zone","storage","bin","inbound","outbound","qu
 unittest {assert(validName("Lager"));assert(!validName(" "));assert(validKind("bin"));assert(!validKind("other"));}
 
 struct StockMovement { string id,number,warehouseId,locationId,product,productName,unit,reason; long quantity,created; string requestKey,receiptId; long receiptLine; }
-struct StockBalance { string product,productName,unit,quantity; }
+struct StockBalance { string product,productName,unit,quantity; string reserved="0",available; }
 bool validMovement(long quantity,string reason){return quantity>=-1000000&&quantity<=1000000&&quantity!=0&&reason.strip.length>0&&reason.length<=500&&!reason.canFind('\0');}
 unittest {assert(validMovement(-1,"adjustment"));assert(!validMovement(0,"x"));assert(!validMovement(1," "));}
 
