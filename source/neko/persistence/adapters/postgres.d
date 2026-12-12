@@ -142,7 +142,7 @@ final class Postgres : UnitOfWork {
             query("SELECT pg_advisory_xact_lock(70408001)::text");
             query("CREATE TABLE IF NOT EXISTS neko_schema_migrations(version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
             auto versions=query("SELECT version FROM neko_schema_migrations ORDER BY version");
-            enforce(versions.length<=41,"unsupported_schema_version");
+            enforce(versions.length<=42,"unsupported_schema_version");
             foreach(i,row;versions) enforce(to!int(row[0])==i+1,"invalid_schema_history");
             if(versions.length<1) { script(readText("migrations/postgresql/001_initial.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(1)"); }
             if(versions.length<2) { script(readText("migrations/postgresql/002_outbox.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(2)"); }
@@ -185,11 +185,12 @@ final class Postgres : UnitOfWork {
             if(versions.length<39) { script(readText("migrations/postgresql/039_inventory_hardening.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(39)"); }
             if(versions.length<40) { script(readText("migrations/postgresql/040_inventory_lock_permissions.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(40)"); }
             if(versions.length<41) { script(readText("migrations/postgresql/041_inventory_receipts.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(41)"); }
+            if(versions.length<42) { script(readText("migrations/postgresql/042_inventory_reservations.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(42)"); }
         });
     }
     void checkSchema() {
         auto v=query("SELECT version FROM neko_schema_migrations ORDER BY version");
-        enforce(v.length==41,"migration_required");
+        enforce(v.length==42,"migration_required");
         foreach(i,row;v) enforce(to!int(row[0])==i+1,"invalid_schema_history");
     }
 }

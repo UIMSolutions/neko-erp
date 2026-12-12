@@ -202,3 +202,8 @@ See [CI healthcheck fix](docs/inventory-v15-dev2-rc4.md). Native validation pend
 
 ## Inventory Dev2 RC6
 See [compiler identifier fix](docs/inventory-v15-dev2-rc5.md). Native validation pending.
+
+
+## v1.5 Dev3 Final – technical CI baseline
+
+See [Dev3 Final CI evidence](docs/inventory-v15-dev3-final.md). The application code is unchanged from Dev3. Production approval remains outstanding.
