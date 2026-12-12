@@ -4,6 +4,17 @@ set -euo pipefail
 : "${NEKO_DISPOSABLE_TEST_DB:?Set to 1 only on disposable PostgreSQL server}"
 [[ "$NEKO_DISPOSABLE_TEST_DB" == 1 ]]
 : "${PGDATABASE:?Set source database}"
+# Reject mismatched backup tools before creating any temporary database.
+server_version=$(psql -X -At -v ON_ERROR_STOP=1 -c 'SHOW server_version_num')
+[[ "$server_version" =~ ^[0-9]+$ ]]
+server_major=$((server_version / 10000))
+for tool in pg_dump pg_restore; do
+  client_version=$("$tool" --version)
+  if [[ ! "$client_version" =~ PostgreSQL\)\ ([0-9]+)\. ]] || [[ "${BASH_REMATCH[1]}" != "$server_major" ]]; then
+    printf 'PostgreSQL backup tool mismatch: server major %s, %s\n' "$server_major" "$client_version" >&2
+    exit 1
+  fi
+done
 source_db=$PGDATABASE
 restore_db="neko_restore_${$}_${RANDOM}"
 work=$(mktemp -d)

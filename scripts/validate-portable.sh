@@ -14,6 +14,7 @@ python3 tests/http_adapter_compat.py
 python3 tests/compiler_rc9.py
 python3 tests/http_retry_test.py
 python3 tests/docker_dependencies.py
+python3 tests/postgres_backup_client.py
 python3 tests/backup_sqlite.py
 for test in tests/*_sql.py; do
   python3 "$test"
