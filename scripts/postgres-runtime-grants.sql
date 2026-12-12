@@ -1,4 +1,4 @@
--- Run as schema owner AFTER migration 015 in the dedicated neko database.
+-- Run as schema owner AFTER current migrations (041) in the dedicated neko database.
 -- Create neko_runtime LOGIN separately with a securely supplied password.
 ALTER ROLE neko_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO neko_runtime;
@@ -75,3 +75,5 @@ REVOKE ALL ON inventory_balance_guard FROM neko_runtime;
 
 -- Needed for SELECT FOR SHARE/UPDATE; migration 040 rejects actual mutation.
 GRANT UPDATE(version) ON inventory_warehouses, inventory_locations TO neko_runtime;
+
+GRANT SELECT, INSERT ON inventory_receipt_targets TO neko_runtime;

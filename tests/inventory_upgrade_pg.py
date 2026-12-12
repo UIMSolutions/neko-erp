@@ -1,4 +1,4 @@
-"""Exercise the actual 038 -> 039 -> 040 scripts on isolated disposable databases."""
+"""Exercise the actual 038 -> 039 -> 040 -> 041 scripts on isolated disposable databases."""
 import os, pathlib, subprocess, uuid, argparse
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -39,7 +39,7 @@ VALUES('t','m1','SM-1','w','l','p','Part','EA',10,'initial',1),('t','m2','SM-2',
                 env=dict(os.environ, PGDATABASE=db), cwd=ROOT)
             result = None
         else:
-            result = sql(db, 'BEGIN;\n'+migration(39)+'\n'+migration(40)+'\nCOMMIT;', check=False)
+            result = sql(db, 'BEGIN;\n'+migration(39)+'\n'+migration(40)+'\n'+migration(41)+'\nCOMMIT;', check=False)
         if invalid:
             if result is not None:
                 assert result.returncode == 3 and "23514" in result.stderr, (result.returncode,result.stderr)
@@ -49,6 +49,7 @@ VALUES('t','m1','SM-1','w','l','p','Part','EA',10,'initial',1),('t','m2','SM-2',
             if result is not None:
                 assert result.returncode == 0, result.stderr
             assert sql(db,'SELECT quantity FROM inventory_balance_guard; SELECT count(*) FROM inventory_movements;').stdout.splitlines() == ['6','2']
+            assert sql(db,"SELECT count(*) FROM inventory_receipt_targets;").stdout.strip() == '0'
             assert sql(db,(ROOT/'scripts/inventory-consistency.sql').read_text()).stdout.strip() == '0'
             assert sql(db,"BEGIN; SELECT set_config('neko.tenant_id','t',true); INSERT INTO inventory_movements(tenant,id,number,warehouse_id,location_id,product,product_name,unit,quantity,reason,created) VALUES('t','m3','SM-3','w','l','p','Part','EA',-7,'test',3); COMMIT;",False).returncode == 3
             assert sql(db,'SELECT quantity FROM inventory_balance_guard; SELECT count(*) FROM inventory_movements;').stdout.splitlines() == ['6','2']

@@ -1,0 +1,87 @@
+sales print: escaping, exact formatting, legacy warning, quote validity passed
+address rendering and missing-address warning passed
+delivery print: escaping, quantities and internal-note warning passed
+purchase print: exact money, escaping, parent identity, missing line, status and warnings passed
+inventory workspace: encoded filters, UTC bounds, cursor and exact quantity passed
+manifest and exact dependency pin passed
+CI healthcheck: Docker options tokenization passed
+D reserved version/scope identifier regression passed
+HTTP adapter compatibility: explicit handler types, JSON boundary and audit guard passed (static)
+RC9 compiler regression: constructor, explicit JSON array and module alias (static) passed
+Login throttled; respecting Retry-After
+Login throttled; respecting Retry-After
+Login throttled; respecting Retry-After
+HTTP test login retry: bounded, disposable, login-only, Retry-After passed
+HTTP test client wiring passed
+Docker dependency declarations: zlib build and runtime passed
+Container runtime dependency and diagnostic wiring passed
+PostgreSQL backup client: version mismatch rejected before dump; matching major accepted
+Snapshot created and integrity checked
+Snapshot created and integrity checked
+SQLite WAL snapshot, restore, append-only protection and no-overwrite passed
+audit schema, append-only triggers, tenant filter and cursor: passed
+categories: parent existence, tenant FK, multiple assignments, scope and duplicate protection passed
+custom fields: immutable definitions, tenant/type FK, scope, boolean constraint and CAS passed
+sales orders: snapshot, composite FKs, duplicate lines, quantity constraints, rollback and tenant numbering passed
+sales lifecycle: legacy defaults, scope, tenant isolation, CAS and terminal state passed
+deliveries: partial quantities, tenant isolation, foreign keys, duplicate lines and rollback passed
+delivery lifecycle: CAS, cancellation restores allocation, shipped retains allocation passed
+purchase orders: snapshots, minimum, supplier identity, tenant keys and rollback passed
+purchase lifecycle: scoped CAS, terminal state and cancellation reason passed (portable equivalent)
+requisition conversion: unique reference, tenant FK, CAS and rollback passed (portable equivalent)
+goods receipts: reservations, confirmed quantities, cancellation, CAS, tenant keys and rollback passed
+inventory consistency: actual query, zero balances, tenant isolation, missing/orphan rows and drift passed
+inventory ledger: signed movements, tenant totals, FK, bounds and rollback passed
+inventory hardening: portable guard, append-only, actor/tenant idempotency and rollback passed
+inventory ledger: signed movements, tenant totals, FK, bounds and rollback passed
+inventory history: actual SELECT, tenant, product, time bounds and keyset ties passed
+inventory ledger: signed movements, tenant totals, FK, bounds and rollback passed
+inventory master: tenant and warehouse keys, hierarchy, kinds, byte limits and numbering uniqueness passed
+purchase orders: snapshots, minimum, supplier identity, tenant keys and rollback passed
+purchase lifecycle: scoped CAS, terminal state and cancellation reason passed (portable equivalent)
+requisition conversion: unique reference, tenant FK, CAS and rollback passed (portable equivalent)
+goods receipts: reservations, confirmed quantities, cancellation, CAS, tenant keys and rollback passed
+inventory receipt: target/event linkage, deferred FK, status, rollback, source snapshot, duplicate and tenant keys passed
+number ranges: tenant/key isolation, rollback, legacy data and uniqueness passed
+portable detail DML: parent scope, tenant, kind, CAS, FK and constraints passed
+financial master data: CAS, tenant, scope, kind and terms constraints passed
+partner roles and links: multiple roles, scope, FK, validity and CAS passed
+partner legacy migration, CAS, tenant/scope isolation and constraints passed
+lifecycle SQL: legacy defaults, CAS and status constraint passed
+prices: tenant isolation, tiers, duplicate key, scope, immutable keys, CAS and constraints passed
+products: tenant uniqueness, organization scope, CAS and constraints passed
+product lifecycle: default, status CAS, unit immutability and status constraint passed
+purchase orders: snapshots, minimum, supplier identity, tenant keys and rollback passed
+purchase lifecycle: scoped CAS, terminal state and cancellation reason passed (portable equivalent)
+requisition conversion: unique reference, tenant FK, CAS and rollback passed (portable equivalent)
+purchase orders: snapshots, minimum, supplier identity, tenant keys and rollback passed
+purchase lifecycle: scoped CAS, terminal state and cancellation reason passed (portable equivalent)
+requisition conversion: unique reference, tenant FK, CAS and rollback passed (portable equivalent)
+goods receipts: reservations, confirmed quantities, cancellation, CAS, tenant keys and rollback passed
+supplier quotes: invited supplier, tenant FK, exact quantity and amount constraints passed
+purchase reporting: tenant isolation, parent references, currencies and receipt states passed
+sales orders: snapshot, composite FKs, duplicate lines, quantity constraints, rollback and tenant numbering passed
+quotation validity constraints passed
+quotation conversion: CAS, historical price copy, unique source and tenant isolation passed
+legacy documents explicitly uncalculated; copied snapshot retained
+address snapshots copied unchanged
+legacy address defaults and UTF-8 byte limit passed
+requisitions: tenant keys, snapshots, duplicate lines, byte limits and CAS passed
+rfqs: tenant keys, supplier FK, deadline, duplicates and rollback passed
+sales orders: snapshot, composite FKs, duplicate lines, quantity constraints, rollback and tenant numbering passed
+sales lifecycle: legacy defaults, scope, tenant isolation, CAS and terminal state passed
+sales orders: snapshot, composite FKs, duplicate lines, quantity constraints, rollback and tenant numbering passed
+sales lifecycle: legacy defaults, scope, tenant isolation, CAS and terminal state passed
+deliveries: partial quantities, tenant isolation, foreign keys, duplicate lines and rollback passed
+delivery lifecycle: CAS, cancellation restores allocation, shipped retains allocation passed
+sales reporting: tenant isolation, separate currencies and fulfillment states passed
+supplier quotes: invited supplier, tenant FK, exact quantity and amount constraints passed
+supplier award: source FK, unique requisition/quote and reason passed (portable equivalent)
+supplier award: exact quote line, nullable PIM price, CAS rollback passed (portable equivalent)
+supplier quotes: invited supplier, tenant FK, exact quantity and amount constraints passed
+suppliers: tenant isolation, duplicate link, both scopes, lifecycle, role and CAS passed
+tax registry: effective starts, duplicate keys, tenant filters and constraints passed
+document tax resolution: effective date and tenant isolation passed
+variants: tenant SKU uniqueness, parent scope, immutable SKU and CAS passed
+Python test syntax passed
+Portable regression suite passed

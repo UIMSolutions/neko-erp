@@ -1,6 +1,10 @@
-# Neko ERP v1.5 Dev2 RC13 — Container runtime diagnostics and dependencies (pending CI)
+# Inventory Dev3 – Purchase Receipt Integration (candidate)
 
-Release candidate, NOT production-ready. See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Current PostgreSQL schema: 040. Earlier sections below are historical notes, not the current feature matrix.
+New asynchronous receipt-to-stock integration; schema 041. Native CI pending. See [Dev3 notes](docs/inventory-v15-dev3.md).
+
+# Neko ERP v1.5 Dev2 — Technical CI baseline
+
+Technical CI baseline: RC13 passed the native CI chain on 2026-12-12. NOT production-ready; manual release gates remain open. See [CI evidence](docs/inventory-v15-dev2-final.md). See [release gates](docs/release-gates.md) and [operations](docs/operations.md). Docker and CI definitions are supplied but have not been executed in the authoring environment. Dev2 historical baseline schema: 040. The Dev3 candidate requires schema 041. Earlier sections below are historical notes, not the current feature matrix.
 
 D/vibe.d modular monolith, Tabler 1.4.0, German/English, SQLite IAM and libsodium Argon2id. Development prototype, not production-ready.
 

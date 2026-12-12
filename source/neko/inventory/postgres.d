@@ -28,10 +28,10 @@ final class PostgresInventory : InventoryStore {
  LedgerPage result; auto cursorId=q.cursorId; auto cursorTime=q.cursorTime;
  // Scan bounded batches, applying authorization before counting page entries.
  while(true){
- auto rows=db.scopedQuery(f.tenant,"SELECT m.id,m.number,m.product,m.product_name,m.unit,m.reason,m.quantity,m.created,p.organization FROM inventory_movements m JOIN pim_products p ON p.tenant=m.tenant AND p.id=m.product WHERE m.tenant=$1 AND m.warehouse_id=$2 AND m.location_id=$3 AND ($4='' OR m.product=$4) AND m.created>=CAST($5 AS BIGINT) AND m.created<CAST($6 AS BIGINT) AND ($7='' OR m.created<CAST($8 AS BIGINT) OR (m.created=CAST($8 AS BIGINT) AND m.id<$7)) ORDER BY m.created DESC,m.id DESC LIMIT 100",[f.tenant,q.warehouse,q.location,q.product,to!string(q.fromTime),to!string(q.toTime),cursorId,to!string(cursorTime)]);
+ auto rows=db.scopedQuery(f.tenant,"SELECT m.id,m.number,m.product,m.product_name,m.unit,m.reason,m.quantity,m.created,p.organization,COALESCE(m.receipt_id,''),COALESCE(m.receipt_line,0) FROM inventory_movements m JOIN pim_products p ON p.tenant=m.tenant AND p.id=m.product WHERE m.tenant=$1 AND m.warehouse_id=$2 AND m.location_id=$3 AND ($4='' OR m.product=$4) AND m.created>=CAST($5 AS BIGINT) AND m.created<CAST($6 AS BIGINT) AND ($7='' OR m.created<CAST($8 AS BIGINT) OR (m.created=CAST($8 AS BIGINT) AND m.id<$7)) ORDER BY m.created DESC,m.id DESC LIMIT 100",[f.tenant,q.warehouse,q.location,q.product,to!string(q.fromTime),to!string(q.toTime),cursorId,to!string(cursorTime)]);
  foreach(r;rows){cursorId=r[0];cursorTime=to!long(r[7]);if(!p.allows(Resource(f.tenant,r[8],r[2]))||!f.allows(Resource(f.tenant,org,r[0])))continue;
  if(result.items.length==q.limit){result.nextId=result.items[$-1].id;result.nextTime=result.items[$-1].created;return result;}
- StockMovement m;m.id=r[0];m.number=r[1];m.warehouseId=q.warehouse;m.locationId=q.location;m.product=r[2];m.productName=r[3];m.unit=r[4];m.reason=r[5];m.quantity=to!long(r[6]);m.created=cursorTime;result.items~=m;
+ StockMovement m;m.id=r[0];m.number=r[1];m.warehouseId=q.warehouse;m.locationId=q.location;m.product=r[2];m.productName=r[3];m.unit=r[4];m.reason=r[5];m.quantity=to!long(r[6]);m.created=cursorTime;m.receiptId=r[9];m.receiptLine=to!long(r[10]);result.items~=m;
  }
  if(rows.length<100)return result;
  }

@@ -359,8 +359,8 @@
         "permission": "purchase.receipts.read",
         "de": "Wareneingänge",
         "en": "Goods receipts",
-        "helpDe": "Teilwareneingänge zu freigegebenen Bestellungen, ohne Lagerbuchung.",
-        "helpEn": "Partial receipts for released purchase orders, without stock posting."
+        "helpDe": "Teilwareneingänge bestätigen und automatisch auf einen Ziellagerplatz buchen.",
+        "helpEn": "Confirm partial receipts for released orders and queue stock posting to a destination location."
       },
       {
         "page": "purchaseReport",
@@ -374,7 +374,7 @@
   },
   {
     "id": "inventory",
-    "version": "1.5.0-dev.2.rc.13",
+    "version": "1.5.0-dev.3",
     "dependencies": [
       "core",
       "iam",

@@ -46,3 +46,5 @@ timeout 180 python3 tests/partner_finance.py
 timeout 180 python3 tests/audit.py
 
 timeout 180 python3 tests/inventory_http.py
+
+timeout 180 python3 tests/inventory_receipt_http.py

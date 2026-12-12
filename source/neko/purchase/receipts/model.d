@@ -5,7 +5,7 @@ class GoodsReceiptForbidden : Exception { this(){super("forbidden");} }
 class GoodsReceiptConflict : Exception { this(){super("receipt_conflict");} }
 struct GoodsReceiptLine { long lineNo, quantity; }
 struct RemainingLine { long lineNo, ordered, remaining; string name, unit; long received; }
-struct GoodsReceipt { string id, number, orderId; long created; GoodsReceiptLine[] lines; string status="draft"; long revision=1; string reason; }
+struct GoodsReceipt { string id, number, orderId; long created; GoodsReceiptLine[] lines; string status="draft"; long revision=1; string reason; string inventoryStatus="not_linked"; }
 void validateGoodsReceipt(string orderId, GoodsReceiptLine[] lines){
  if(!orderId.length || orderId.length>64 || orderId.canFind('\0') || !lines.length || lines.length>20)throw new InvalidGoodsReceipt;
  long[] seen;foreach(l;lines){if(l.lineNo<1||l.lineNo>20||l.quantity<1||l.quantity>1000000||seen.canFind(l.lineNo))throw new InvalidGoodsReceipt;seen~=l.lineNo;}

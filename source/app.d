@@ -1,5 +1,6 @@
 import neko.inventory.service;
 import neko.inventory.postgres;
+import neko.inventory.receiptconsumer;
 import neko.inventory.http;
 import neko.purchase.reporting.service;
 import neko.purchase.reporting.postgres;
@@ -138,6 +139,7 @@ void main() {
         bus.subscribe("inventory.warehouse.created.v1",new ReceiptHandler(pg));
         bus.subscribe("inventory.location.created.v1",new ReceiptHandler(pg));
         bus.subscribe("inventory.movement.posted.v1",new ReceiptHandler(pg));
+        bus.subscribe("purchase.receipt.posted.v1",new InventoryReceiptConsumer(pg));
         bus.subscribe("purchase.receipt.posted.v1",new ReceiptHandler(pg));
         bus.subscribe("purchase.receipt.cancelled.v1",new ReceiptHandler(pg));
         bus.subscribe("sales.delivery.released.v1",new ReceiptHandler(pg));
@@ -281,6 +283,7 @@ void main() {
         workerBus.subscribe("inventory.warehouse.created.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("inventory.location.created.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("inventory.movement.posted.v1",new ReceiptHandler(workerDb));
+        workerBus.subscribe("purchase.receipt.posted.v1",new InventoryReceiptConsumer(workerDb));
         workerBus.subscribe("purchase.receipt.posted.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("purchase.receipt.cancelled.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("sales.delivery.released.v1",new ReceiptHandler(workerDb));
