@@ -14,4 +14,4 @@ const addressed=render({...doc,issuer:'<img src=x>',billingAddress:'Billing line
 const deliveryRenderer=src.slice(src.indexOf('function deliveryPrintHtml('),src.indexOf('async function mountSalesReport('));
 const deliveryPrint=vm.runInNewContext('const '+escape+';'+deliveryRenderer+';deliveryPrintHtml');
 const note=deliveryPrint({number:'DN-1',orderId:'o',shippingAddress:'<img src=x>\nBerlin',lines:[{lineNo:1,quantity:3}]},[{lineNo:1,name:'<script>x</script>',unit:'EA'}],'en');
-assert(note.includes('Internal delivery note DN-1'));assert(note.includes('no stock posting'));assert(note.includes('&lt;img src=x&gt;<br>Berlin'));assert(!note.includes('<img'));assert(!note.includes('<script>'));assert(note.includes('3 EA'));console.log('delivery print: escaping, quantities and internal-note warning passed');
+assert(note.includes('Internal delivery note DN-1'));assert(note.includes('verify stock posting separately'));assert(note.includes('&lt;img src=x&gt;<br>Berlin'));assert(!note.includes('<img'));assert(!note.includes('<script>'));assert(note.includes('3 EA'));console.log('delivery print: escaping, quantities and internal-note warning passed');

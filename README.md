@@ -1,3 +1,7 @@
+# Neko ERP v1.5 Dev4.5 – local setup and inventory overview (candidate)
+
+See [local Podman/Docker setup](docs/local-containers.md). Schema 044 retained. Native validation pending.
+
 # Inventory Dev3 – Purchase Receipt Integration (candidate)
 
 New asynchronous receipt-to-stock integration; schema 041. Native CI pending. See [Dev3 notes](docs/inventory-v15-dev3.md).
@@ -207,3 +211,20 @@ See [compiler identifier fix](docs/inventory-v15-dev2-rc5.md). Native validation
 ## v1.5 Dev3 Final – technical CI baseline
 
 See [Dev3 Final CI evidence](docs/inventory-v15-dev3-final.md). The application code is unchanged from Dev3. Production approval remains outstanding.
+
+### Offline recovery of system administrator (PostgreSQL, candidate)
+
+Back up the database first. For a single local Compose installation, build the
+updated image (`podman compose --env-file neko.env -f compose.yaml -f compose.app.yaml build app`)
+and ensure PostgreSQL is running. Stop any additional ERP instances that share
+this database. Run `NEKO_CONTAINER_ENGINE=podman bash scripts/reset-system-admin.sh`
+(or select `docker`). The script prompts twice without echo, stops the app,
+runs the maintenance command, and starts the app only after success.
+The command changes only the existing active `system/admin` credential and
+writes an audit event atomically. It does not create accounts, change roles,
+run migrations or delete data. Access to the container engine and database
+credentials is the authorization boundary. Restarting all app instances revokes
+in-memory sessions. On failure the app stays stopped. The bootstrap password in
+`neko.env` is not rewritten; changing it alone does not reset an existing user.
+Native compilation and PostgreSQL integration validation are required before
+production use. SQLite recovery is not supported by this command.

@@ -1,6 +1,7 @@
 import neko.inventory.service;
 import neko.inventory.postgres;
 import neko.inventory.receiptconsumer;
+import neko.inventory.shipmentconsumer;
 import neko.inventory.http;
 import neko.purchase.reporting.service;
 import neko.purchase.reporting.postgres;
@@ -107,7 +108,26 @@ import neko.iam.adapters.http;
 import std.process : environment;
 import std.conv : to;
 import neko.platform.adapters.securityheaders;
-void main() {
+import neko.iam.application.recovery : recoverSystemAdmin;
+import neko.iam.adapters.recoverypostgres : PostgresSystemAdminRecovery;
+import std.stdio : stdin, writeln;
+import std.exception : enforce;
+void main(string[] args) {
+    if(args.length > 1) {
+        enforce(args.length == 2 && args[1] == "reset-system-admin", "unknown_command");
+        // Offline command: input exclusively via stdin; never bootstrap or serve HTTP.
+        auto recoveryDsn = environment.get("NEKO_PG_DSN", "");
+        enforce(recoveryDsn.length != 0, "postgres_required");
+        auto recoveryDb = new Postgres(recoveryDsn, 1);
+        scope(exit) recoveryDb.close();
+        recoveryDb.checkSchema();
+        auto password = stdin.readln();
+        if(password.length && password[$-1] == '\n') password = password[0..$-1];
+        if(password.length && password[$-1] == '\r') password = password[0..$-1];
+        recoverSystemAdmin(new PostgresSystemAdminRecovery(recoveryDb), new ArgonCredentials, password.idup);
+        writeln("System administrator password reset; restart all ERP instances before login.");
+        return;
+    }
     auto dsn=environment.get("NEKO_PG_DSN", "");
     auto path=environment.get("NEKO_DB", "neko.sqlite3");
     Postgres pg;
@@ -140,6 +160,7 @@ void main() {
         bus.subscribe("inventory.location.created.v1",new ReceiptHandler(pg));
         bus.subscribe("inventory.movement.posted.v1",new ReceiptHandler(pg));
         bus.subscribe("purchase.receipt.posted.v1",new InventoryReceiptConsumer(pg));
+        bus.subscribe("sales.delivery.shipped.v1",new InventoryShipmentConsumer(pg));
         bus.subscribe("purchase.receipt.posted.v1",new ReceiptHandler(pg));
         bus.subscribe("purchase.receipt.cancelled.v1",new ReceiptHandler(pg));
         bus.subscribe("sales.delivery.released.v1",new ReceiptHandler(pg));
@@ -284,6 +305,7 @@ void main() {
         workerBus.subscribe("inventory.location.created.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("inventory.movement.posted.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("purchase.receipt.posted.v1",new InventoryReceiptConsumer(workerDb));
+        workerBus.subscribe("sales.delivery.shipped.v1",new InventoryShipmentConsumer(workerDb));
         workerBus.subscribe("purchase.receipt.posted.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("purchase.receipt.cancelled.v1",new ReceiptHandler(workerDb));
         workerBus.subscribe("sales.delivery.released.v1",new ReceiptHandler(workerDb));

@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: neko
       POSTGRES_PASSWORD: ${NEKO_POSTGRES_PASSWORD:?Set NEKO_POSTGRES_PASSWORD}
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${NEKO_POSTGRES_PORT:-5433}:5432'
     volumes:
       - neko_pg:/var/lib/postgresql/data
     healthcheck:
