@@ -1,12 +1,12 @@
 FROM ubuntu:24.04 AS build
-RUN apt-get update && apt-get install -y --no-install-recommends ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev ca-certificates gcc && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev zlib1g-dev ca-certificates gcc && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY dub.json ./
 COPY source ./source
 COPY web ./web
 RUN dub build --compiler=ldc2 --build=release
 FROM ubuntu:24.04
-RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 libsqlite3-0 libsodium23 libpq5 ca-certificates curl && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 --create-home neko && mkdir /data && chown neko:neko /data
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 libsqlite3-0 libsodium23 libpq5 zlib1g ca-certificates curl && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 --create-home neko && mkdir /data && chown neko:neko /data
 WORKDIR /app
 COPY --from=build /src/neko-erp /app/neko-erp
 COPY migrations /app/migrations
