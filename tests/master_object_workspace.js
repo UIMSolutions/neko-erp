@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('web/app.js','utf8'),ctx={};vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf('function masterStatuses('),src.indexOf('async function mountMasterObjects(')),ctx);
+const old={id:'a',number:'P1',name:'Old',kind:'goods',organization:'org',unit:'EA',version:7,status:'archived',role:'supplier'};
+const v={id:'wrong',name:'New',kind:'service',organization:'wrong',unit:'H',status:'inactive',role:'customer'};
+let b=ctx.masterBody('products',old,v);assert.equal(b.id,'a');assert.equal(b.version,7);assert.equal(b.organization,'org');assert.equal(b.unit,'EA');assert.equal(b.name,'Old');assert.equal(b.kind,'goods');assert.equal(b.status,'inactive');
+b=ctx.masterBody('customers',old,v);assert.equal(b.role,'supplier');assert.equal(b.version,7);assert.ok(!('organization' in b));
+b=ctx.masterBody('products',null,v);assert.equal(b.status,'active');assert.equal(b.version,0);
+b=ctx.masterBody('customers',null,v);assert.ok(!('status' in b));assert.equal(b.organization,'wrong');
+assert.equal(JSON.stringify(ctx.masterStatuses(old)),'["archived","inactive"]');assert.equal(JSON.stringify(ctx.masterStatuses({status:'active'})),'["active","inactive"]');
+assert.equal(ctx.masterRows([old],'p1','archived','de').length,1);assert.equal(ctx.masterRows([old],'p1','active','de').length,0);
+console.log('Master object workspace: stable identities, versions, archived fields, lifecycle and filters passed');

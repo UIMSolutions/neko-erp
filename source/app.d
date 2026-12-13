@@ -1,3 +1,6 @@
+import neko.masterusage.service;
+import neko.masterusage.postgres;
+import neko.masterusage.http;
 import neko.inventory.service;
 import neko.inventory.postgres;
 import neko.inventory.receiptconsumer;
@@ -207,6 +210,9 @@ void main(string[] args) {
     ProductService products;
     if(pg !is null) products=new ProductService(new PostgresProducts(pg),new IdentityAuthorization(iam),moduleAccess,new UuidGenerator);
     registerProducts(router,iam,audit,products);
+    MasterUsageService masterUsage;
+    if(pg !is null) masterUsage=new MasterUsageService(new PostgresMasterUsage(pg),customers,products);
+    registerMasterUsage(router,iam,audit,masterUsage);
     CategoryService categories;
     if(pg !is null) categories=new CategoryService(new PostgresCategories(pg),products,new IdentityAuthorization(iam),moduleAccess,new UuidGenerator);
     registerCategories(router,iam,audit,categories);

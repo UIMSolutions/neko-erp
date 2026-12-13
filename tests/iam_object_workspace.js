@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('web/app.js','utf8'),ctx={};vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf('function iamParentChoices('),src.indexOf('function mountIamObjects(')),ctx);
+const rows=[{id:'a',parent:''},{id:'b',parent:'a'},{id:'c',parent:'b'},{id:'d',parent:''}];
+assert.equal(JSON.stringify(ctx.iamParentChoices(rows,'a').map(x=>x.id)), '["d"]');
+assert.equal(JSON.stringify(ctx.iamParentChoices(rows,'b').map(x=>x.id)), '["a","d"]');
+assert.equal(ctx.iamParentChoices(rows,undefined).length,4);
+const v={id:'changed',name:'New name',active:false,password:'secret',parent:'d'};
+let b=ctx.iamObjectBody('tenants',{id:'system'},v);assert.equal(b.id,'system');assert.equal(b.active,true);assert.equal(b.create,false);assert.equal(b.password,'');
+b=ctx.iamObjectBody('tenants',{id:'other'},v);assert.equal(b.active,false);assert.equal(b.password,'');
+b=ctx.iamObjectBody('tenants',null,v);assert.equal(b.create,true);assert.equal(b.active,true);assert.equal(b.password,'secret');
+b=ctx.iamObjectBody('organizations',{id:'a'},v);assert.equal(b.id,'a');assert.equal(b.parent,'d');assert.equal(b.active,false);assert.ok(!('password' in b));
+console.log('IAM object workspace: stable IDs, tenant protection, create/update payloads and hierarchy choices passed');

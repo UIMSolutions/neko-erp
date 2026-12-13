@@ -18,7 +18,7 @@ def main():
     engine = os.environ.get('NEKO_CONTAINER_ENGINE', 'podman')
     if engine not in ('podman', 'docker'):
         raise ValueError('NEKO_CONTAINER_ENGINE must be podman or docker')
-    for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','smoke.py','http_retry.py'):
+    for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','master_usage_http.py','smoke.py','http_retry.py'):
         if not (ROOT/'tests'/test).is_file():
             raise SystemExit('Missing test file: '+test)
     if not __import__('shutil').which('psql'):
@@ -101,7 +101,7 @@ def main():
         print('Administrator login passed',flush=True)
         env=dict(os.environ, NEKO_DISPOSABLE_TEST_DB='1', NEKO_TEST_BASE_URL=base,
                  NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=test_dsn, PYTHONDONTWRITEBYTECODE='1')
-        for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py'):
+        for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','master_usage_http.py'):
             try:
                 subprocess.run([sys.executable,'tests/'+test],cwd=ROOT,env=env,check=True,timeout=300)
             except subprocess.CalledProcessError as error:

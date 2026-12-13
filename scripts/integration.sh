@@ -51,3 +51,4 @@ timeout 180 python3 tests/inventory_http.py
 timeout 180 python3 tests/inventory_receipt_http.py
 
 timeout 180 python3 tests/inventory_shipment_http.py
+timeout 180 python3 tests/master_usage_http.py

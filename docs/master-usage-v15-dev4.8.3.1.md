@@ -1,0 +1,7 @@
+# Dev4.8.3.1 – Where-used workspace
+
+In the business partner and product lists, tenant administrators can select **Verwendung / Where used**. The secondary sidebar opens and shows counts for the selected object's reviewed direct relational references. The API (`POST /api/v1/master-usage`, `{kind: partner|product, id: ...}`) derives the tenant from the authenticated session, requires an administrator and checks visibility via the existing CRM/PIM read service. The explicit table/column allowlist uses existing runtime SELECT grants; no additional grants, privileged SQL function or migration is introduced. Counts are separate per reference field, not unique document totals. The report uses one SQL statement and tenant predicates. The administrative catalog-based report from Dev4.8.3 remains separate.
+
+This is a partial informational report for tenant administrators, not a deletion decision. Internal balance guard, indirect references, JSON/event payloads, external dependencies and retention requirements are outside its scope. The response always sets `complete=false` and `deletionAllowed=false`. Zero counts do not permit deletion. Existing deactivation/archive operations remain unchanged. No DELETE route is added.
+
+Native regression test: `tests/master_usage_http.py`, included in the disposable container runner and PostgreSQL integration script. Do not execute against an existing business database. Native build, PostgreSQL and browser validation remain required.

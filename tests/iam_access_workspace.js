@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('web/app.js','utf8'),ctx={};vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf('function iamAccessBody('),src.indexOf('async function mountIamAccess(')),ctx);
+const v={id:'new',password:'',roles:['reader'],active:true,organization:'sales',scope:'own',permissions:['crm.customers.read']};
+assert.equal(ctx.iamAccessBody('users',{id:'existing'},v).id,'existing');
+assert.equal(ctx.iamAccessBody('users',{id:'existing'},v).password,'');
+assert.throws(()=>ctx.iamAccessBody('users',{id:'admin'},v),/invalid_user/);
+assert.throws(()=>ctx.iamAccessBody('users',{id:'admin'},{...v,roles:['admin'],active:false}),/invalid_user/);
+assert.throws(()=>ctx.iamAccessBody('users',null,{...v,roles:[]}),/invalid_user/);
+assert.throws(()=>ctx.iamAccessBody('roles',{id:'admin'},v),/invalid_role/);
+assert.equal(ctx.iamAccessBody('roles',{id:'reader'},v).id,'reader');
+assert.equal(ctx.iamAccessSnapshot('users',{...v,roles:['b','a']}),ctx.iamAccessSnapshot('users',{...v,roles:['a','b']}));
+assert.notEqual(ctx.iamAccessSnapshot('roles',v),ctx.iamAccessSnapshot('roles',{...v,scope:'tenant'}));
+console.log('IAM access workspace: stable IDs, admin protection, role requirement and conflict snapshots passed');
