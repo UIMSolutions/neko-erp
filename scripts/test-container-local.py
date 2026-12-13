@@ -18,6 +18,11 @@ def main():
     engine = os.environ.get('NEKO_CONTAINER_ENGINE', 'podman')
     if engine not in ('podman', 'docker'):
         raise ValueError('NEKO_CONTAINER_ENGINE must be podman or docker')
+    for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','smoke.py','http_retry.py'):
+        if not (ROOT/'tests'/test).is_file():
+            raise SystemExit('Missing test file: '+test)
+    if not __import__('shutil').which('psql'):
+        raise SystemExit('PostgreSQL client psql is required on the host')
     name = 'neko-test-' + secrets.token_hex(8)
     pg, app, network, volume, image = (name+'-'+x for x in ('pg','app','net','data','image'))
     password, admin = secrets.token_hex(24), secrets.token_hex(24)
@@ -49,16 +54,13 @@ def main():
         create(('run','-d','--name',pg,'--network',network,'-p','127.0.0.1::5432','-v',volume+':/var/lib/postgresql/data',
                 '-e','POSTGRES_USER=neko','-e','POSTGRES_DB=neko','-e','POSTGRES_PASSWORD','docker.io/library/postgres:17'),
                ('rm','-f',pg), env=pg_env, timeout=600)
-        pg_binding = run('port', pg, '5432/tcp',
-                         capture=True).strip()
+        pg_binding = run('port', pg, '5432/tcp', capture=True).strip()
         pg_match = re.fullmatch(r'127\.0\.0\.1:(\d+)', pg_binding)
         if not pg_match or not 1 <= int(pg_match[1]) <= 65535:
             raise RuntimeError('Unexpected PostgreSQL port binding')
         pg_port = int(pg_match[1])
-        test_dsn = (
-            f'host=127.0.0.1 port={pg_port} dbname=neko '
-            f'user=neko password={password} connect_timeout=5'
-        )
+        test_dsn = (f'host=127.0.0.1 port={pg_port} dbname=neko '
+                    f'user=neko password={password} connect_timeout=5')
         print(f'PostgreSQL test port: {pg_port}', flush=True)
         # TCP probe avoids the temporary socket-only initialization server.
         wait(lambda: run('exec',pg,'pg_isready','-h','127.0.0.1','-U','neko','-d','neko',capture=True,timeout=10), 'PostgreSQL readiness')
@@ -100,7 +102,10 @@ def main():
         env=dict(os.environ, NEKO_DISPOSABLE_TEST_DB='1', NEKO_TEST_BASE_URL=base,
                  NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=test_dsn, PYTHONDONTWRITEBYTECODE='1')
         for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py'):
-            subprocess.run([sys.executable,'tests/'+test],cwd=ROOT,env=env,check=True,timeout=300)
+            try:
+                subprocess.run([sys.executable,'tests/'+test],cwd=ROOT,env=env,check=True,timeout=300)
+            except subprocess.CalledProcessError as error:
+                raise RuntimeError(f'{test} failed (exit {error.returncode})') from None
         sql=(ROOT/'scripts/inventory-consistency.sql').read_text()
         result=subprocess.run([engine,'exec','-i',pg,'psql','-X','-At','-U','neko','-d','neko','-v','ON_ERROR_STOP=1','-c','SET row_security=off','-f','-'],
                               input=sql,text=True,stdout=subprocess.PIPE,check=True,timeout=60).stdout.strip().splitlines()

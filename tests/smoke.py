@@ -1,21 +1,8 @@
 """Run against a fresh local server; uses disposable test data."""
 from http_retry import open_request
 import json, os, urllib.request, urllib.error, uuid
-# Dev4.6.5: fail closed; never default to the running ERP instance.
-from urllib.parse import urlsplit
-if os.environ.get('NEKO_DISPOSABLE_TEST_DB') != '1':
-    raise SystemExit('Refusing to run: NEKO_DISPOSABLE_TEST_DB=1 is required')
-endpoint = os.environ.get('NEKO_TEST_BASE_URL', '').rstrip('/')
-try:
-    target = urlsplit(endpoint)
-    valid = (target.scheme == 'http' and target.hostname in ('127.0.0.1', 'localhost', '::1')
-             and target.port is not None and not target.username and not target.password
-             and not target.path and not target.query and not target.fragment)
-except ValueError:
-    valid = False
-if not valid:
-    raise SystemExit('NEKO_TEST_BASE_URL must specify the isolated local HTTP server and port')
-base = endpoint + '/api/v1/'
+from test_target import test_base_url
+base = test_base_url() + '/api/v1/'
 pw=os.environ['NEKO_ADMIN_PASSWORD']
 def call(path, body=None, token=None, expected=200):
     req=urllib.request.Request(base+path, data=None if body is None else json.dumps(body).encode(),headers={'Content-Type':'application/json', **({'Authorization':'Bearer '+token} if token else {})})

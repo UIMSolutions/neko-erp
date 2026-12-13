@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('web/app.js','utf8');
+const ctx={};vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf('const workspaceGroups ='),src.indexOf('function visibleGroups()')),ctx);
+const pages=JSON.parse(fs.readFileSync('web/modules.json')).flatMap(m=>m.contributions.map(c=>[c.page,c.permission]));
+const all=ctx.groupedPages(pages,()=>true),flat=all.flatMap(g=>g.pages);
+assert.equal(flat.length,pages.length);assert.equal(new Set(flat).size,pages.length);assert.ok(pages.every(([p])=>flat.includes(p)));assert.ok(!all.some(g=>g.id==='other'));
+const limited=ctx.groupedPages(pages,p=>p==='inventory.stock.read');
+assert.ok(limited.flatMap(g=>g.pages).includes('stock'));assert.ok(!limited.flatMap(g=>g.pages).includes('warehouses'));assert.ok(!limited.some(g=>g.id==='admin'));
+assert.equal(ctx.groupedPages([['future','future.read']],()=>true)[0].pages[0],'future');assert.equal(ctx.groupedPages([['future','future.read']],()=>false).length,0);
+assert.equal(all.find(g=>g.id==='sales').pages[0],'quotations');assert.equal(all.find(g=>g.id==='purchase').pages[0],'requisitions');
+const h=vm.runInContext('workspaceGuidance',ctx);for(const v of Object.values(h))assert.ok(v.de&&v.en);
+console.log('workspace navigation: coverage, order, permissions, extension fallback and bilingual guidance passed');

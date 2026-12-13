@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export NEKO_DISPOSABLE_TEST_DB=1
+export NEKO_TEST_BASE_URL=http://127.0.0.1:8080
 cd "$(dirname "$0")/.."
 : "${NEKO_ADMIN_PASSWORD:?required disposable admin password}"
 cid=$(docker run -d -p 127.0.0.1:8080:8080 -e NEKO_ADMIN_PASSWORD "${1:-neko-erp:ci}")

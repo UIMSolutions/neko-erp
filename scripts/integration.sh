@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export NEKO_TEST_BASE_URL=http://127.0.0.1:8080
 : "${NEKO_DISPOSABLE_TEST_DB:?Set to 1 only on disposable test environment}"
 [[ "$NEKO_DISPOSABLE_TEST_DB" == 1 ]]
 : "${NEKO_ADMIN_PASSWORD:?Set disposable test admin password}"
@@ -48,3 +49,5 @@ timeout 180 python3 tests/audit.py
 timeout 180 python3 tests/inventory_http.py
 
 timeout 180 python3 tests/inventory_receipt_http.py
+
+timeout 180 python3 tests/inventory_shipment_http.py

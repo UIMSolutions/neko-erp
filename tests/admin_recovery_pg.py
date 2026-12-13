@@ -1,8 +1,9 @@
-import os
+from test_target import test_base_url
 """Native offline recovery test: run only on a disposable migrated PostgreSQL DB."""
 import json
 import os
 import secrets
+import socket
 import subprocess
 import time
 import urllib.error
@@ -12,7 +13,11 @@ assert os.environ.get('NEKO_DISPOSABLE_TEST_DB') == '1'
 assert os.environ.get('NEKO_PG_DSN')
 original = os.environ['NEKO_ADMIN_PASSWORD']
 replacement = secrets.token_urlsafe(32)
-base = os.environ['NEKO_TEST_BASE_URL'].rstrip('/')
+base = test_base_url()
+if base != 'http://127.0.0.1:8080':
+    raise SystemExit('Native recovery requires the fixed local application port 8080')
+with socket.socket() as probe:
+    probe.bind(('127.0.0.1', 8080))
 env = dict(os.environ, NEKO_BIND='127.0.0.1')
 
 

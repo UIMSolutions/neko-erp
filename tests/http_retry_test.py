@@ -12,7 +12,7 @@ def error(code=429, delay='60'):
     return HTTPError(url, code, 'test', {'Retry-After': delay}, io.BytesIO())
 
 def check(request, errors, expected_calls, retry=True, disposable='1', success=False):
-    with patch.dict(os.environ, {'NEKO_DISPOSABLE_TEST_DB': disposable, 'NEKO_TEST_BASE_URL': base}), \
+    with patch.dict(os.environ, {'NEKO_DISPOSABLE_TEST_DB':disposable, 'NEKO_TEST_BASE_URL':base}), \
          patch('urllib.request.urlopen', side_effect=errors) as opener, \
          patch('time.sleep') as sleep:
         try:

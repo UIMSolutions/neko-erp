@@ -298,8 +298,8 @@
         "permission": "sales.deliveries.read",
         "de": "Lieferbelege",
         "en": "Delivery records",
-        "helpDe": "Teillieferungen zu freigegebenen Aufträgen erfassen (keine Lagerbuchung).",
-        "helpEn": "Record partial deliveries for released orders (no stock posting)."
+        "helpDe": "Teil- und Auslieferungen zu freigegebenen Aufträgen mit optionaler Bestandsreservierung und automatischer Warenausgangsbuchung.",
+        "helpEn": "Partial deliveries for released orders with optional stock reservation and automatic shipment posting."
       },
       {
         "page": "salesReport",

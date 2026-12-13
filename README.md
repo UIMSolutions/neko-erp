@@ -228,3 +228,9 @@ in-memory sessions. On failure the app stays stopped. The bootstrap password in
 `neko.env` is not rewritten; changing it alone does not reset an existing user.
 Native compilation and PostgreSQL integration validation are required before
 production use. SQLite recovery is not supported by this command.
+
+### v1.5 Dev4.6.2 – Release validation
+
+For an existing local Compose deployment, run `NEKO_CONTAINER_ENGINE=podman bash scripts/validate-local.sh neko.env` (or use `docker`). This checks readiness, schema history through 044 and inventory consistency without changing data.
+
+The native integration suite now also exercises delivery reservations, insufficient available stock, cancellation, shipment dispatch and the stock journal. Run `scripts/integration.sh` only against a disposable database, never an existing business installation. Native execution and RC1 approval remain pending.

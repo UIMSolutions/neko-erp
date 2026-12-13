@@ -1,7 +1,7 @@
-import os
+from test_target import test_base_url
 from http_retry import open_request
 import json, os, urllib.request, urllib.error
-base=os.environ['NEKO_TEST_BASE_URL'].rstrip('/')+'/api/v1/'
+base=test_base_url()+'/api/v1/'
 def call(path, body=None, token=None):
     headers={'Content-Type':'application/json'}
     if token: headers['Authorization']='Bearer '+token
