@@ -1,0 +1,117 @@
+Disposable test resources: neko-test-8b591f8f000a2e07
+neko-test-8b591f8f000a2e07-net
+neko-test-8b591f8f000a2e07-data
+[1/2] STEP 1/7: FROM ubuntu:24.04 AS build
+[1/2] STEP 2/7: RUN apt-get update && apt-get install -y --no-install-recommends ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev zlib1g-dev ca-certificates gcc && rm -rf /var/lib/apt/lists/*
+--> Using cache 52f136e39e0348d46236888c15297d15673b4a566f83bc8047102c4488c667d8
+--> 52f136e39e03
+[1/2] STEP 3/7: WORKDIR /src
+--> Using cache 98b58b8b1a594c847dceacec8564ff2a30334871c2ee9c0f113b0999da3976df
+--> 98b58b8b1a59
+[1/2] STEP 4/7: COPY dub.json ./
+--> Using cache 4eec1660b7ffad26e09f2a16088d8c70bf0fd7b63e2f81cd25a1fc142f0a2b93
+--> 4eec1660b7ff
+[1/2] STEP 5/7: COPY source ./source
+--> Using cache 8b02bc8582d4889ed10e4f49042fa46471a0fa913b89cca6108d3f4d784e0fbf
+--> 8b02bc8582d4
+[1/2] STEP 6/7: COPY web ./web
+--> Using cache d845a240adb9910998a9060c5512a4022d86bba226c15620ed84daef4205919a
+--> d845a240adb9
+[1/2] STEP 7/7: RUN dub build --compiler=ldc2 --build=release
+--> Using cache fd51233d5225c78b65a7bb4f7c80184d16d48187cc94b8a2c029021470b4e195
+--> fd51233d5225
+[2/2] STEP 1/11: FROM ubuntu:24.04
+[2/2] STEP 2/11: RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 libsqlite3-0 libsodium23 libpq5 zlib1g libphobos2-ldc-shared106 ca-certificates curl && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 --create-home neko && mkdir /data && chown neko:neko /data
+--> Using cache 366fac1c3e484159f85e95e4a0a51990e7bdbc3d03628010aebaf985da7cd81a
+--> 366fac1c3e48
+[2/2] STEP 3/11: WORKDIR /app
+--> Using cache edda9f24e5b8ef226d0537ee395d145079ed9840a25f57405035dcd125ea2707
+--> edda9f24e5b8
+[2/2] STEP 4/11: COPY --from=build /src/neko-erp /app/neko-erp
+--> 4596e11bb2a2
+[2/2] STEP 5/11: COPY migrations /app/migrations
+--> d12c9851abf0
+[2/2] STEP 6/11: RUN ldd /app/neko-erp > /tmp/neko-ldd.txt && cat /tmp/neko-ldd.txt && ! grep -q "not found" /tmp/neko-ldd.txt
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_CHOWN: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_DAC_OVERRIDE: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_FOWNER: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_FSETID: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_KILL: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_NET_BIND_SERVICE: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_SETFCAP: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_SETGID: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_SETPCAP: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_SETUID: operation not permitted"
+time="2026-12-13T14:06:26+01:00" level=warning msg="can't raise ambient capability CAP_SYS_CHROOT: operation not permitted"
+	linux-vdso.so.1 (0x00007ffcc7c7d000)
+	libsqlite3.so.0 => /lib/x86_64-linux-gnu/libsqlite3.so.0 (0x00007fcbce0f2000)
+	libsodium.so.23 => /lib/x86_64-linux-gnu/libsodium.so.23 (0x00007fcbce09b000)
+	libpq.so.5 => /lib/x86_64-linux-gnu/libpq.so.5 (0x00007fcbce044000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007fcbce028000)
+	libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3 (0x00007fcbcdf7e000)
+	libcrypto.so.3 => /lib/x86_64-linux-gnu/libcrypto.so.3 (0x00007fcbcda68000)
+	libphobos2-ldc-shared.so.106 => /lib/x86_64-linux-gnu/libphobos2-ldc-shared.so.106 (0x00007fcbcd603000)
+	libdruntime-ldc-shared.so.106 => /lib/x86_64-linux-gnu/libdruntime-ldc-shared.so.106 (0x00007fcbcd4c7000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007fcbcd3de000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007fcbcd3b0000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fcbcd19e000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007fcbce62a000)
+	libgssapi_krb5.so.2 => /lib/x86_64-linux-gnu/libgssapi_krb5.so.2 (0x00007fcbcd148000)
+	libldap.so.2 => /lib/x86_64-linux-gnu/libldap.so.2 (0x00007fcbcd0ea000)
+	libkrb5.so.3 => /lib/x86_64-linux-gnu/libkrb5.so.3 (0x00007fcbcd021000)
+	libk5crypto.so.3 => /lib/x86_64-linux-gnu/libk5crypto.so.3 (0x00007fcbccff5000)
+	libcom_err.so.2 => /lib/x86_64-linux-gnu/libcom_err.so.2 (0x00007fcbccfef000)
+	libkrb5support.so.0 => /lib/x86_64-linux-gnu/libkrb5support.so.0 (0x00007fcbccfe0000)
+	liblber.so.2 => /lib/x86_64-linux-gnu/liblber.so.2 (0x00007fcbccfd0000)
+	libsasl2.so.2 => /lib/x86_64-linux-gnu/libsasl2.so.2 (0x00007fcbccfb6000)
+	libgnutls.so.30 => /lib/x86_64-linux-gnu/libgnutls.so.30 (0x00007fcbccdbc000)
+	libkeyutils.so.1 => /lib/x86_64-linux-gnu/libkeyutils.so.1 (0x00007fcbccdb5000)
+	libresolv.so.2 => /lib/x86_64-linux-gnu/libresolv.so.2 (0x00007fcbccda0000)
+	libp11-kit.so.0 => /lib/x86_64-linux-gnu/libp11-kit.so.0 (0x00007fcbccbfc000)
+	libidn2.so.0 => /lib/x86_64-linux-gnu/libidn2.so.0 (0x00007fcbccbda000)
+	libunistring.so.5 => /lib/x86_64-linux-gnu/libunistring.so.5 (0x00007fcbcca2d000)
+	libtasn1.so.6 => /lib/x86_64-linux-gnu/libtasn1.so.6 (0x00007fcbcca17000)
+	libnettle.so.8 => /lib/x86_64-linux-gnu/libnettle.so.8 (0x00007fcbcc9c0000)
+	libhogweed.so.6 => /lib/x86_64-linux-gnu/libhogweed.so.6 (0x00007fcbcc978000)
+	libgmp.so.10 => /lib/x86_64-linux-gnu/libgmp.so.10 (0x00007fcbcc8f4000)
+	libffi.so.8 => /lib/x86_64-linux-gnu/libffi.so.8 (0x00007fcbcc8e8000)
+--> 62fb024b378b
+[2/2] STEP 7/11: USER neko
+--> 6dd39bb0b34b
+[2/2] STEP 8/11: ENV NEKO_BIND=0.0.0.0 NEKO_DB=/data/neko.sqlite3
+--> 247b7eb78fac
+[2/2] STEP 9/11: EXPOSE 8080
+--> 5e5724aa1587
+[2/2] STEP 10/11: HEALTHCHECK --interval=15s --timeout=3s CMD curl -fsS http://127.0.0.1:8080/ready || exit 1
+--> 8931ae79b5a3
+[2/2] STEP 11/11: ENTRYPOINT ["/app/neko-erp"]
+[2/2] COMMIT neko-test-8b591f8f000a2e07-image
+--> 28f56483391d
+Successfully tagged localhost/neko-test-8b591f8f000a2e07-image:latest
+28f56483391d5b99ed6da314bfeb563b3f9a586ae8b5ed88d385b4d7f0d71fe8
+31dac2a60fdf9ee37fefc18f67c569269cd7b2a10ec55126a2982fdf4cc4948a
+PostgreSQL test port: 37295
+PostgreSQL readiness passed
+e96f880e37f1f5d4b5c4e61c85744dfcf0e7275156344e64132202513baa52ba
+Administrator environment passed
+ERP readiness passed
+Administrator login passed
+HTTP security headers and health passed
+inventory HTTP integration passed
+receipt inventory HTTP: multi-line posting, target and permission checks, replay conflict, tenant scope and cancellation passed
+receipt inventory native replay and second-line rollback, failed status and retry checks passed
+shipment HTTP: reservation, conflict, cancellation, dispatch and ledger passed
+Isolated container inventory integration passed
+neko-test-8b591f8f000a2e07-app
+neko-test-8b591f8f000a2e07-pg
+Untagged: localhost/neko-test-8b591f8f000a2e07-image:latest
+Deleted: 28f56483391d5b99ed6da314bfeb563b3f9a586ae8b5ed88d385b4d7f0d71fe8
+Deleted: 8931ae79b5a3fd9f40fdba7f70fb108e6c95759ae5d94d251ab9d25377b913c2
+Deleted: 5e5724aa158763d25dc347f5dbfb0ae5842baf3a0240af29df6d4432c93d241f
+Deleted: 247b7eb78fac3d6a28ead37dfd41d8e7586a7d8c9febd9e7dd76265a942a1659
+Deleted: 6dd39bb0b34bf61ca3af4d74ef9e8d61cf96aa5ca0543b4d0c78c9604fe78ec8
+Deleted: 62fb024b378b39fb0f7981fe8349d0756d6d77ae78da5d56154f3aee068bc3aa
+Deleted: d12c9851abf01dca00b0a5c90cbccfd765fc690966a77a4cf95adeb286f76a5a
+Deleted: 4596e11bb2a209f7cd4f93e9ea5e98053cc21ea6fc822c68d3d30ba5de1be7f9
+neko-test-8b591f8f000a2e07-data
+neko-test-8b591f8f000a2e07-net

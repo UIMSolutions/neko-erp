@@ -5,13 +5,14 @@ from urllib.error import HTTPError
 from urllib.request import Request
 from http_retry import open_request
 
-url = 'http://127.0.0.1:8080/api/v1/login'
+base = 'http://127.0.0.1:18080'
+url = base + '/api/v1/login'
 req = Request(url, data=b'{}')
 def error(code=429, delay='60'):
     return HTTPError(url, code, 'test', {'Retry-After': delay}, io.BytesIO())
 
 def check(request, errors, expected_calls, retry=True, disposable='1', success=False):
-    with patch.dict(os.environ, {'NEKO_DISPOSABLE_TEST_DB':disposable}), \
+    with patch.dict(os.environ, {'NEKO_DISPOSABLE_TEST_DB': disposable, 'NEKO_TEST_BASE_URL': base}), \
          patch('urllib.request.urlopen', side_effect=errors) as opener, \
          patch('time.sleep') as sleep:
         try:

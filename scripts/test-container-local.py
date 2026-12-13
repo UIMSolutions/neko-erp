@@ -46,9 +46,20 @@ def main():
         create(('volume','create',volume), ('volume','rm',volume))
         create(('build',*(['--format=docker'] if engine=='podman' else []),'-t',image,'.'), ('image','rm',image), timeout=1800)
         pg_env = dict(os.environ, POSTGRES_PASSWORD=password)
-        create(('run','-d','--name',pg,'--network',network,'-v',volume+':/var/lib/postgresql/data',
+        create(('run','-d','--name',pg,'--network',network,'-p','127.0.0.1::5432','-v',volume+':/var/lib/postgresql/data',
                 '-e','POSTGRES_USER=neko','-e','POSTGRES_DB=neko','-e','POSTGRES_PASSWORD','docker.io/library/postgres:17'),
                ('rm','-f',pg), env=pg_env, timeout=600)
+        pg_binding = run('port', pg, '5432/tcp',
+                         capture=True).strip()
+        pg_match = re.fullmatch(r'127\.0\.0\.1:(\d+)', pg_binding)
+        if not pg_match or not 1 <= int(pg_match[1]) <= 65535:
+            raise RuntimeError('Unexpected PostgreSQL port binding')
+        pg_port = int(pg_match[1])
+        test_dsn = (
+            f'host=127.0.0.1 port={pg_port} dbname=neko '
+            f'user=neko password={password} connect_timeout=5'
+        )
+        print(f'PostgreSQL test port: {pg_port}', flush=True)
         # TCP probe avoids the temporary socket-only initialization server.
         wait(lambda: run('exec',pg,'pg_isready','-h','127.0.0.1','-U','neko','-d','neko',capture=True,timeout=10), 'PostgreSQL readiness')
         # Pass credentials through a private env file rather than engine-dependent inheritance.
@@ -87,7 +98,7 @@ def main():
             raise RuntimeError('Disposable administrator authentication failed') from None
         print('Administrator login passed',flush=True)
         env=dict(os.environ, NEKO_DISPOSABLE_TEST_DB='1', NEKO_TEST_BASE_URL=base,
-                 NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=dsn, PYTHONDONTWRITEBYTECODE='1')
+                 NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=test_dsn, PYTHONDONTWRITEBYTECODE='1')
         for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py'):
             subprocess.run([sys.executable,'tests/'+test],cwd=ROOT,env=env,check=True,timeout=300)
         sql=(ROOT/'scripts/inventory-consistency.sql').read_text()
