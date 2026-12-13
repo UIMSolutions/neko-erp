@@ -1,7 +1,8 @@
+import os
 """HTTP integration tests against disposable installation, not production."""
 from http_retry import open_request
 import json, os, urllib.request, urllib.error, uuid
-BASE='http://127.0.0.1:8080/api/v1/'
+BASE=os.environ['NEKO_TEST_BASE_URL'].rstrip('/')+'/api/v1/'
 pw=os.environ['NEKO_ADMIN_PASSWORD']
 def call(path, body=None, token=None, expected=200):
     req=urllib.request.Request(BASE+path,data=None if body is None else json.dumps(body).encode(),headers={'Content-Type':'application/json',**({'Authorization':'Bearer '+token} if token else {})})

@@ -1,3 +1,4 @@
+import os
 """Native offline recovery test: run only on a disposable migrated PostgreSQL DB."""
 import json
 import os
@@ -11,7 +12,7 @@ assert os.environ.get('NEKO_DISPOSABLE_TEST_DB') == '1'
 assert os.environ.get('NEKO_PG_DSN')
 original = os.environ['NEKO_ADMIN_PASSWORD']
 replacement = secrets.token_urlsafe(32)
-base = 'http://127.0.0.1:8080'
+base = os.environ['NEKO_TEST_BASE_URL'].rstrip('/')
 env = dict(os.environ, NEKO_BIND='127.0.0.1')
 
 

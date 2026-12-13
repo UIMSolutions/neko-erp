@@ -1,7 +1,8 @@
+import os
 """Disposable integration instance only."""
 from http_retry import open_request
 import json, os, urllib.request, urllib.error
-base='http://127.0.0.1:8080/api/v1/'
+base=os.environ['NEKO_TEST_BASE_URL'].rstrip('/')+'/api/v1/'
 def call(path, body=None, token=None):
     h={'Content-Type':'application/json'}
     if token: h['Authorization']='Bearer '+token
