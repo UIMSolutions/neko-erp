@@ -7,6 +7,9 @@ import secrets
 import subprocess
 import sys
 import time
+import tempfile
+import json
+import urllib.error
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -41,17 +44,25 @@ def main():
     try:
         create(('network','create',network), ('network','rm',network))
         create(('volume','create',volume), ('volume','rm',volume))
-        create(('build','-t',image,'.'), ('image','rm',image), timeout=1800)
+        create(('build',*(['--format=docker'] if engine=='podman' else []),'-t',image,'.'), ('image','rm',image), timeout=1800)
         pg_env = dict(os.environ, POSTGRES_PASSWORD=password)
         create(('run','-d','--name',pg,'--network',network,'-v',volume+':/var/lib/postgresql/data',
                 '-e','POSTGRES_USER=neko','-e','POSTGRES_DB=neko','-e','POSTGRES_PASSWORD','docker.io/library/postgres:17'),
                ('rm','-f',pg), env=pg_env, timeout=600)
         # TCP probe avoids the temporary socket-only initialization server.
         wait(lambda: run('exec',pg,'pg_isready','-h','127.0.0.1','-U','neko','-d','neko',capture=True,timeout=10), 'PostgreSQL readiness')
-        app_env = dict(os.environ, NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=dsn)
-        create(('run','-d','--name',app,'--network',network,'-p','127.0.0.1::8080',
-                '--security-opt','no-new-privileges','--cap-drop','ALL','-e','NEKO_ADMIN_PASSWORD','-e','NEKO_PG_DSN',
-                '-e','NEKO_OUTBOX_WORKER=0',image), ('rm','-f',app), env=app_env)
+        # Pass credentials through a private env file rather than engine-dependent inheritance.
+        with tempfile.TemporaryDirectory(prefix='neko-test-env-') as tmp:
+            config=pathlib.Path(tmp)/'app.env'
+            config.write_text(f'NEKO_ADMIN_PASSWORD={admin}\nNEKO_PG_DSN={dsn}\nNEKO_OUTBOX_WORKER=0\n')
+            config.chmod(0o600)
+            create(('run','-d','--name',app,'--network',network,'-p','127.0.0.1::8080',
+                    '--security-opt','no-new-privileges','--cap-drop','ALL','--env-file',str(config),image), ('rm','-f',app))
+        # Compare inside the container without printing either credential.
+        subprocess.run([engine,'exec','-i',app,'sh','-c',
+                        'IFS= read -r expected && test "$NEKO_ADMIN_PASSWORD" = "$expected"'],
+                       input=admin+'\n',text=True,check=True,timeout=15)
+        print('Administrator environment passed',flush=True)
         binding=run('port',app,'8080/tcp',capture=True).strip()
         match=re.fullmatch(r'127\.0\.0\.1:(\d+)',binding)
         if not match or not 1<=int(match[1])<=65535:
@@ -61,6 +72,20 @@ def main():
             with urllib.request.urlopen(base+'/ready',timeout=3) as response:
                 return response.status==200
         wait(ready,'ERP readiness')
+        request=urllib.request.Request(base+'/api/v1/login',
+            data=json.dumps({'tenant':'system','user':'admin','password':admin}).encode(),
+            headers={'Content-Type':'application/json'})
+        try:
+            with urllib.request.urlopen(request,timeout=15) as response:
+                if not json.load(response).get('token'):
+                    raise RuntimeError('Administrator login returned no token')
+        except urllib.error.HTTPError as error:
+            print('Administrator login failed: HTTP '+str(error.code),file=sys.stderr)
+            # Report only non-secret identity metadata from the disposable database.
+            run('exec',pg,'psql','-X','-U','neko','-d','neko','-v','ON_ERROR_STOP=1','-c',
+                "SELECT kind,tenant,id,payload::jsonb->>'active' AS active FROM records WHERE (kind='tenant' AND id='system') OR (kind='user' AND tenant='system' AND id='admin')")
+            raise RuntimeError('Disposable administrator authentication failed') from None
+        print('Administrator login passed',flush=True)
         env=dict(os.environ, NEKO_DISPOSABLE_TEST_DB='1', NEKO_TEST_BASE_URL=base,
                  NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=dsn, PYTHONDONTWRITEBYTECODE='1')
         for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py'):
