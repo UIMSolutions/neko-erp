@@ -1,0 +1,58 @@
+name: Private UIM candidate validation
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  FRAMEWORK_CANDIDATE: 1b03a4e446235458246ea99076f5a358e8a2c418
+jobs:
+  erp-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
+        with:
+          compiler: ldc-latest
+      - name: Native dependencies
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libsqlite3-dev libsodium-dev libpq-dev
+      - name: Build and unit tests
+        run: |
+          dub build --compiler="$DC"
+          dub test --compiler="$DC"
+      - name: Verify resolved dependency baseline
+        run: |
+          dub describe --compiler="$DC" > /tmp/erp-dub-graph.json
+          python3 scripts/verify-resolved-dependencies.py < /tmp/erp-dub-graph.json
+      - name: Record gate identity
+        run: |
+          printf 'ERP revision: %s\nFramework candidate: %s\n' "$GITHUB_SHA" "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
+  framework-candidate:
+    # Separate hosted runner: never checkout private ERP source in this job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: UIMSolutions/uim-framework
+          ref: ${{ env.FRAMEWORK_CANDIDATE }}
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: test "$(git rev-parse HEAD)" = "$FRAMEWORK_CANDIDATE"
+      - uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
+        with:
+          compiler: ldc-latest
+      - name: Build candidate and run consumer smoke
+        run: |
+          dub build --compiler="$DC"
+          cd tests/ecosystem
+          dub run --compiler="$DC"
+      - name: Record candidate
+        run: printf 'Framework candidate: %s\n' "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
