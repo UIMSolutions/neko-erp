@@ -55,4 +55,5 @@ jobs:
           cd tests/ecosystem
           dub run --compiler="$DC"
       - name: Record candidate
-        run: printf 'Framework candidate: %s\n' "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          printf 'Framework candidate: %s\n' "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
