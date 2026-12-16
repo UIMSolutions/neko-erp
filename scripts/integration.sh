@@ -7,6 +7,8 @@ export NEKO_TEST_BASE_URL=http://127.0.0.1:8080
 python3 - <<'PYPORT'
 import socket
 with socket.socket() as s:
+    # Permit reuse of closed connections in TIME_WAIT, not an active listener.
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(('127.0.0.1',8080))
 PYPORT
 work=$(mktemp -d)
