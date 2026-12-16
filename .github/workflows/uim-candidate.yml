@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 env:
-  FRAMEWORK_CANDIDATE: 24b970076912f43ef236a585897f392912a66c21
+  FRAMEWORK_CANDIDATE: e42774e4525aacdd82c2b28d5a5d8b12e4b241da
 jobs:
   erp-baseline:
     runs-on: ubuntu-latest
