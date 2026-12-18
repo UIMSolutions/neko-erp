@@ -7,8 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-env:
-  FRAMEWORK_CANDIDATE: 1c3a0e5874dd1e4cb79d53022c9b755369f582e8
 jobs:
   erp-baseline:
     runs-on: ubuntu-latest
@@ -32,9 +30,20 @@ jobs:
           python3 scripts/verify-resolved-dependencies.py < /tmp/erp-dub-graph.json
       - name: Record gate identity
         run: |
-          printf 'ERP revision: %s\nFramework candidate: %s\n' "$GITHUB_SHA" "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'ERP revision: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
   framework-candidate:
-    # Separate hosted runner: never checkout private ERP source in this job.
+    # Each public candidate runs on a separate hosted runner; no private ERP checkout.
+    name: framework-candidate (${{ matrix.stage }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stage: merged-28
+            sha: "35b68ef5e42f763bfb360085635f42cac153f38a"
+          - stage: candidate-17
+            sha: "0f982869eb741c4022da823fa7fe6b7a3b957eba"
+    env:
+      FRAMEWORK_CANDIDATE: ${{ matrix.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: {}
