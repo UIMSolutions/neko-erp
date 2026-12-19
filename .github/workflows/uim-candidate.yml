@@ -38,10 +38,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - stage: merged-28
-            sha: "35b68ef5e42f763bfb360085635f42cac153f38a"
-          - stage: candidate-17
-            sha: "0f982869eb741c4022da823fa7fe6b7a3b957eba"
+          - stage: framework-repair-30
+            sha: "c7def8cb74a94603e022b21e82e548a1c50041f1"
+          - stage: framework-consolidation-31
+            sha: "078a63c5888a4cc46c14048a7098d13d5bfa9597"
     env:
       FRAMEWORK_CANDIDATE: ${{ matrix.sha }}
     runs-on: ubuntu-latest
