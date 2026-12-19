@@ -40,6 +40,8 @@ jobs:
         include:
           - stage: framework-merged-31
             sha: "d7c273ca8a88388d20f68ac801f1a4589ed067bb"
+          - stage: framework-33-timestamp-cache
+            sha: "e4288674509b1eaa57e0c38c5a2fc80da3fe78db"
     env:
       FRAMEWORK_CANDIDATE: ${{ matrix.sha }}
     runs-on: ubuntu-latest
