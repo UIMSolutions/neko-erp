@@ -60,10 +60,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - stage: framework-main-baseline
-            sha: "bf08cd07ff91843d77ff3b713b49e93c6ed4215a"
-          - stage: framework-base-retirement
-            sha: "2b47acceefd347c2d185d36e2672214610d2afaa"
+          - stage: framework-pr-40-candidate
+            sha: "dcc004c5f7aeec87ba1f2029b9b2d63068465852"
+          - stage: framework-main-merged
+            sha: "1f7b59016998f0d97e9218c143a343e964c7952a"
     env:
       FRAMEWORK_CANDIDATE: ${{ matrix.sha }}
     runs-on: ubuntu-latest
