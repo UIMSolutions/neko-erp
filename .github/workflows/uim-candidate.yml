@@ -12,25 +12,47 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Confirm ERP runner reached steps
+        id: runner
+        run: printf 'ERP runner started for %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout private ERP baseline
+        id: checkout
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
+      - name: Set up LDC
+        id: compiler
+        uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
         with:
           compiler: ldc-latest
       - name: Native dependencies
+        id: native
         run: sudo apt-get update && sudo apt-get install -y libssl-dev libsqlite3-dev libsodium-dev libpq-dev
-      - name: Build and unit tests
-        run: |
-          dub build --compiler="$DC"
-          dub test --compiler="$DC"
+      - name: Build ERP baseline
+        id: build
+        run: dub build --compiler="$DC"
+      - name: ERP unit tests
+        id: tests
+        run: dub test --compiler="$DC"
       - name: Verify resolved dependency baseline
+        id: graph
         run: |
           dub describe --compiler="$DC" > /tmp/erp-dub-graph.json
           python3 scripts/verify-resolved-dependencies.py < /tmp/erp-dub-graph.json
-      - name: Record gate identity
+      - name: Record gate identity and step outcomes
+        if: always()
+        env:
+          RUNNER_OUTCOME: ${{ steps.runner.outcome }}
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          COMPILER_OUTCOME: ${{ steps.compiler.outcome }}
+          NATIVE_OUTCOME: ${{ steps.native.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+          GRAPH_OUTCOME: ${{ steps.graph.outcome }}
         run: |
           printf 'ERP revision: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Runner: %s\nCheckout: %s\nCompiler: %s\nNative dependencies: %s\nBuild: %s\nTests: %s\nResolved graph: %s\n' \
+            "$RUNNER_OUTCOME" "$CHECKOUT_OUTCOME" "$COMPILER_OUTCOME" "$NATIVE_OUTCOME" "$BUILD_OUTCOME" "$TEST_OUTCOME" "$GRAPH_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
   framework-candidate:
     # Each public candidate runs on a separate hosted runner; no private ERP checkout.
     name: framework-candidate (${{ matrix.stage }})
@@ -38,31 +60,51 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - stage: framework-merged-31
-            sha: "d7c273ca8a88388d20f68ac801f1a4589ed067bb"
-          - stage: framework-33-timestamp-cache-identifiers
-            sha: "d85b3b302a41463820bac84338a238df15820b14"
+          - stage: framework-main-baseline
+            sha: "bf08cd07ff91843d77ff3b713b49e93c6ed4215a"
+          - stage: framework-base-retirement
+            sha: "2b47acceefd347c2d185d36e2672214610d2afaa"
     env:
       FRAMEWORK_CANDIDATE: ${{ matrix.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: {}
     steps:
-      - uses: actions/checkout@v4
+      - name: Confirm isolated public runner reached steps
+        id: runner
+        run: printf 'Public candidate runner started for %s\n' "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout public Framework only
+        id: checkout
+        uses: actions/checkout@v4
         with:
           repository: UIMSolutions/uim-framework
           ref: ${{ env.FRAMEWORK_CANDIDATE }}
           persist-credentials: false
       - name: Verify exact candidate
+        id: verify
         run: test "$(git rev-parse HEAD)" = "$FRAMEWORK_CANDIDATE"
-      - uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
+      - name: Set up LDC
+        id: compiler
+        uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
         with:
           compiler: ldc-latest
-      - name: Build candidate and run consumer smoke
-        run: |
-          dub build --compiler="$DC"
-          cd tests/ecosystem
-          dub run --compiler="$DC"
-      - name: Record candidate
+      - name: Build public candidate
+        id: build
+        run: dub build --compiler="$DC"
+      - name: Public consumer smoke test
+        id: consumer
+        working-directory: tests/ecosystem
+        run: dub run --compiler="$DC"
+      - name: Record candidate and step outcomes
+        if: always()
+        env:
+          RUNNER_OUTCOME: ${{ steps.runner.outcome }}
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          COMPILER_OUTCOME: ${{ steps.compiler.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          CONSUMER_OUTCOME: ${{ steps.consumer.outcome }}
         run: |
           printf 'Framework candidate: %s\n' "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Runner: %s\nCheckout: %s\nExact revision: %s\nCompiler: %s\nBuild: %s\nConsumer: %s\n' \
+            "$RUNNER_OUTCOME" "$CHECKOUT_OUTCOME" "$VERIFY_OUTCOME" "$COMPILER_OUTCOME" "$BUILD_OUTCOME" "$CONSUMER_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
