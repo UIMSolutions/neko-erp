@@ -21,8 +21,12 @@ jobs:
       NEKO_ADMIN_PASSWORD: disposable-ci-admin-only
       NEKO_DISPOSABLE_TEST_DB: '1'
     steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev postgresql-client
+      - name: Confirm kernel runner reached steps
+        run: printf 'Kernel runner started for %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout ERP
+        uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev postgresql-client
       - name: Install PostgreSQL 17 client tools
         run: |
           if ! apt-cache show postgresql-client-17 >/dev/null 2>&1; then
@@ -44,13 +48,18 @@ jobs:
         with:
           name: resolved-dub-graph
           path: /tmp/neko-dub-graph.json
-      - run: dub test --compiler=ldc2
-      - run: dub build --compiler=ldc2
-      - run: bash scripts/integration.sh
-      - run: bash scripts/integration.sh
+      - name: ERP unit tests
+        run: dub test --compiler=ldc2
+      - name: ERP build
+        run: dub build --compiler=ldc2
+      - name: Default database integration
+        run: bash scripts/integration.sh
+      - name: PostgreSQL integration
+        run: bash scripts/integration.sh
         env:
           NEKO_PG_DSN: host=127.0.0.1 dbname=neko user=neko password=disposable-ci-only connect_timeout=5
-      - run: |
+      - name: PostgreSQL SQL regression tests
+        run: |
           psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/postgres.sql
           psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/events.sql
           psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/rls.sql
@@ -61,12 +70,14 @@ jobs:
           psql -h 127.0.0.1 -U neko -d neko -v ON_ERROR_STOP=1 -f tests/inventory_hardening_pg.sql
         env:
           PGPASSWORD: disposable-ci-only
-      - run: |
+      - name: PostgreSQL connection pool test
+        run: |
           ldc2 -Isource tests/pool.d source/neko/persistence/adapters/postgres.d source/neko/persistence/application/ports.d -L-lpq -of=/tmp/neko-pool-test
           /tmp/neko-pool-test
         env:
           NEKO_PG_DSN: host=127.0.0.1 dbname=neko user=neko password=disposable-ci-only connect_timeout=5
-      - run: docker build -t neko-erp:ci .
+      - name: Container build
+        run: docker build -t neko-erp:ci .
       - name: Restricted runtime HTTP integration
         env:
           PGPASSWORD: disposable-ci-only
@@ -99,3 +110,9 @@ jobs:
       - name: Container runtime smoke
         run: |
           bash scripts/container-smoke.sh neko-erp:ci
+      - name: Record kernel gate outcome
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          printf 'ERP kernel revision: %s\nKernel gate: %s\n' "$GITHUB_SHA" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
