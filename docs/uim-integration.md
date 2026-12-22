@@ -21,4 +21,10 @@
 
 The private contract test imports three actual domain modules and uses a standalone DUB manifest with exact release versions. It checks registry commit identity, a fresh dependency cache, resolved graph, and LDC execution. The actual ERP baseline and native kernel remain separate gates. The public Framework candidate job still checks out public code only and does not receive private source.
 
-Next: validate both private workflows and the stable contract, then propose a narrowly scoped application adapter only if evidence shows clear benefit. Retain the current database/wire schemas, permission checks, tenant boundaries and existing tests. No production compatibility or security certification is implied.
+## First production increment (2026-12-22)
+
+PR #15 validated the stable registry releases (Foundation 0.2.0, Framework 26.12.3) and passed both the private candidate workflow and the full kernel workflow before merging. The following increment introduces only Foundation core as an exact production dependency, also pinned in the lockfile. Framework remains a separate contract-test dependency.
+
+CRM Customer now stores a domain-tagged `StringId!"Customer"` internally, retaining the existing public string accessor, constructor, persistence and wire formats, permission checks and tenant boundaries. The application service compares typed IDs after the existing write check. Leading zeros, legacy opaque textual IDs, default/unassigned behavior, empty ID rejection and tenant isolation are covered by D unit tests. The private struct layout changes; downstream native binaries must be rebuilt. No database migration or UUID conversion is introduced.
+
+Targeted local LDC 1.43.0 / DUB 1.42.0 unit tests exercised the actual domain, service and in-memory adapter with Foundation 0.2.0. Full production build, private candidate checks, kernel and container CI remain mandatory before merging this increment. The resolved graph gate checks the exact production Foundation core and strings versions, and excludes Framework. No production compatibility or security certification is implied.
