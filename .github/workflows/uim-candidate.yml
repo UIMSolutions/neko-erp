@@ -60,10 +60,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - stage: framework-pr-40-candidate
-            sha: "dcc004c5f7aeec87ba1f2029b9b2d63068465852"
-          - stage: framework-main-merged
-            sha: "1f7b59016998f0d97e9218c143a343e964c7952a"
+          - stage: framework-26.12.3-verified-release
+            sha: "59b365b12605bd8ceabf7a5263a6b0ac0d18f6bd"
     env:
       FRAMEWORK_CANDIDATE: ${{ matrix.sha }}
     runs-on: ubuntu-latest
@@ -108,3 +106,23 @@ jobs:
           printf 'Framework candidate: %s\n' "$FRAMEWORK_CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
           printf 'Runner: %s\nCheckout: %s\nExact revision: %s\nCompiler: %s\nBuild: %s\nConsumer: %s\n' \
             "$RUNNER_OUTCOME" "$CHECKOUT_OUTCOME" "$VERIFY_OUTCOME" "$COMPILER_OUTCOME" "$BUILD_OUTCOME" "$CONSUMER_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+  erp-uim-contract:
+    # Private checkout stays on this private repository's runner.
+    # No private fixtures or artifacts are uploaded to public repositories.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FRAMEWORK_VERSION: '26.12.3'
+      FOUNDATION_VERSION: '0.2.0'
+      FRAMEWORK_SHA: '59b365b12605bd8ceabf7a5263a6b0ac0d18f6bd'
+    steps:
+      - name: Checkout private ERP
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up LDC
+        uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
+        with:
+          compiler: ldc-latest
+      - name: Check published registry revision and run ERP domain contract
+        run: bash scripts/validate-uim-contract.sh
