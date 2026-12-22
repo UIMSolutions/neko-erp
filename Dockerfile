@@ -1,7 +1,7 @@
 FROM ubuntu:24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ldc dub libssl-dev libsqlite3-dev libsodium-dev libpq-dev zlib1g-dev ca-certificates gcc && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY dub.json ./
+COPY dub.json dub.selections.json ./
 COPY source ./source
 COPY web ./web
 RUN dub build --compiler=ldc2 --build=release

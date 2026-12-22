@@ -3,7 +3,8 @@
   "description": "Neko ERP modular platform",
   "targetType": "executable",
   "dependencies": {
-    "vibe-d": "0.10.7"
+    "vibe-d": "0.10.7",
+    "uim-foundation:core": "0.2.0"
   },
   "sourcePaths": [
     "source"

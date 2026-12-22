@@ -39,3 +39,31 @@ unittest {
     assert(!repo.update("a", c, "actor", "request"));
     assert(repo.list(AccessFilter("a","read",true,["sales"]))[0].name == "Updated");
 }
+
+unittest {
+    import neko.authorization.application.ports : AuthorizationPort;
+    import std.exception : assertThrown;
+    final class FixedAccess : AuthorizationPort {
+        string tenant = "a";
+        string[] denied;
+        AccessFilter filter(string token, string permission) {
+            auto f = AccessFilter(tenant, permission, true, ["sales"]);
+            f.deniedIds = denied;
+            f.actor = "actor";
+            return f;
+        }
+    }
+    auto repo = new MemoryCustomers;
+    repo.save("a", Customer("000123", "A", "sales"));
+    repo.save("a", Customer("123", "Other number", "sales"));
+    repo.save("b", Customer("000123", "B", "sales"));
+    auto access = new FixedAccess;
+    auto service = new CustomerService(repo, new UuidGenerator, access);
+    auto updated = service.update("token", "000123", "A updated", "organization", "customer", 1, "request");
+    assert(updated.id == "000123" && updated.revision == 2);
+    assert(repo.list(AccessFilter("a", "read", true, ["sales"]))[1].name == "Other number");
+    assert(repo.list(AccessFilter("b", "read", true, ["sales"]))[0].name == "B");
+    assertThrown!CustomerForbidden(service.update("token", "", "Invalid", "organization", "customer", 1, "request"));
+    access.denied = ["000123"];
+    assertThrown!CustomerForbidden(service.update("token", "000123", "Denied", "organization", "customer", 2, "request"));
+}

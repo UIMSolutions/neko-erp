@@ -24,7 +24,9 @@ final class CustomerService {
         auto filter=access.filter(token,"crm.customers.update");
         if(!filter.granted || !filter.tenant.length || !modules.enabled(filter.tenant,"crm")) throw new CustomerForbidden;
         // Require visibility as well as a matching write scope. Organization is immutable here.
-        foreach(c;list(token)) if(c.id==id && filter.allows(Resource(filter.tenant,c.organization,id))) {
+        if (!id.length) throw new CustomerForbidden;
+        auto requestedId = CustomerId.fromValue(id);
+        foreach(c;list(token)) if(c.typedId==requestedId && filter.allows(Resource(filter.tenant,c.organization,id))) {
             if(revision!=c.revision) throw new CustomerConflict;
             if(revision==long.max) throw new CustomerConflict;
             auto nextStatus=status.length ? status : c.status;

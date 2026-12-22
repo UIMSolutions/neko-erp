@@ -8,6 +8,7 @@ for test in tests/sales_print.js tests/purchase_print.js tests/inventory_workspa
   node "$test"
 done
 python3 tests/manifest.py
+python3 tests/resolved_dependencies_test.py
 python3 tests/ci_healthcheck.py
 python3 tests/d_reserved_version.py
 python3 tests/http_adapter_compat.py

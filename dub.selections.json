@@ -10,6 +10,7 @@
 		"silly": "1.1.1",
 		"stdx-allocator": "2.77.5",
 		"taggedalgebraic": "1.0.1",
+		"uim-foundation": "0.2.0",
 		"vibe-container": "1.7.2",
 		"vibe-core": "2.15.1",
 		"vibe-d": "0.10.7",
