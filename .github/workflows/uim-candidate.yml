@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      FRAMEWORK_VERSION: '26.12.3-rc.1'
+      FRAMEWORK_VERSION: '26.12.3'
       FOUNDATION_VERSION: '0.2.0'
       FRAMEWORK_SHA: '59b365b12605bd8ceabf7a5263a6b0ac0d18f6bd'
     steps:

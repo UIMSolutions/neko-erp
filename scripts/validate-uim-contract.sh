@@ -2,7 +2,7 @@
 # Private fixture; do not copy private artifacts to any public workflow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${FRAMEWORK_VERSION:=26.12.3-rc.1}"
+: "${FRAMEWORK_VERSION:=26.12.3}"
 : "${FOUNDATION_VERSION:=0.2.0}"
 : "${FRAMEWORK_SHA:=59b365b12605bd8ceabf7a5263a6b0ac0d18f6bd}"
 : "${DC:=ldc2}"
