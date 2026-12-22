@@ -1,6 +1,6 @@
 module neko.sales.deliveries.postgres;
 import neko.sales.deliveries.model;
-import neko.inventory.model : ReservationTarget, validReservationTargets;
+import neko.inventory.model : ReservationTarget, validReservationTargets, reservationIdentity;
 import std.algorithm : sort;
 import std.bigint : BigInt;
 import neko.sales.deliveries.ports;
@@ -61,7 +61,8 @@ final class PostgresDeliveries : DeliveryStore {
    auto loc=db.scopedQuery(tenant,"SELECT w.organization,w.status,l.status,l.kind FROM inventory_warehouses w JOIN inventory_locations l ON l.tenant=w.tenant AND l.warehouse_id=w.id WHERE w.tenant=$1 AND w.id=$2 AND l.id=$3 FOR UPDATE OF l",[tenant,t.warehouseId,t.locationId]);
    if(loc.length!=1||loc[0][0]!=org)throw new DeliveryForbidden;
    if(loc[0][1]!="active"||loc[0][2]!="active"||loc[0][3]=="zone")throw new DeliveryConflict;
-   string[] line;foreach(r;lines)if(to!long(r[0])==t.lineNo){line=r;break;}
+   auto key=t.typedKey(tenant,id); if(!key.isAssigned)throw new InvalidDelivery;
+   string[] line;foreach(r;lines)if(reservationIdentity(tenant,id,to!long(r[0]))==key){line=r;break;}
    if(!line.length||line[4]=="service")throw new InvalidDelivery;
    if(!rights.product.allows(Resource(tenant,line[3],line[2])))throw new DeliveryForbidden;
    if(line[5]!="active")throw new DeliveryConflict;
