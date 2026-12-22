@@ -1,5 +1,7 @@
 module neko.purchase.application.service;
 import neko.purchase.domain.model;
+import neko.pim.domain.model : ProductId;
+import neko.crm.domain.customer : CustomerId;
 import neko.purchase.application.ports;
 import neko.authorization.application.ports;
 import neko.authorization.domain.model;
@@ -43,11 +45,12 @@ final class PurchaseService {
   auto f=checked(token,"purchase.orders.create");
   if(!["EUR","USD","GBP","CHF"].canFind(currency)||!requested.length||requested.length>20)throw new InvalidPurchase;
   PurchaseOrder o;o.id=ids.next();o.currency=currency;o.created=Clock.currTime.toUnixTime();
-  foreach(c;customers.list(token))if(c.id==supplier){if(c.status!="active"||!["supplier","both"].canFind(c.role))throw new InvalidPurchase;o.supplier=c.id;o.supplierName=c.name;o.supplierVersion=c.revision;o.organization=c.organization;break;}
+  auto requestedPartner=supplier.length ? CustomerId.fromValue(supplier) : CustomerId.init;
+  foreach(c;customers.list(token))if(c.typedId==requestedPartner){if(c.status!="active"||!["supplier","both"].canFind(c.role))throw new InvalidPurchase;o.supplier=c.id;o.supplierName=c.name;o.supplierVersion=c.revision;o.organization=c.organization;break;}
   if(!o.supplier.length||!f.allows(Resource(f.tenant,o.organization,o.id)))throw new PurchaseForbidden;
-  auto catalog=products.list(token);string[] seen;
-  foreach(r;requested){if(r.quantity<1||r.quantity>1000000||seen.canFind(r.product))throw new InvalidPurchase;seen~=r.product;bool found;
-   foreach(p;catalog)if(p.id==r.product){found=true;if(p.status!="active")throw new InvalidPurchase;
+  auto catalog=products.list(token);ProductId[] seen;
+  foreach(r;requested){auto requestedProduct=r.typedProductId;if(r.quantity<1||r.quantity>1000000||seen.canFind(requestedProduct))throw new InvalidPurchase;seen~=requestedProduct;bool found;
+   foreach(p;catalog)if(p.typedId==requestedProduct){found=true;if(p.status!="active")throw new InvalidPurchase;
     Supplier relation;foreach(s;suppliers.list(token,p.id))if(s.partner==supplier){relation=s;break;}
     if(!relation.id.length||r.quantity<relation.minimum)throw new InvalidPurchase;
     auto price=resolve(prices.list(token,p.id),"purchase",currency,r.quantity,o.created);if(!price.id.length)throw new InvalidPurchase;
