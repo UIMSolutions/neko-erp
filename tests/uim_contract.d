@@ -1,9 +1,9 @@
 module app;
 
-import neko.pim.domain.model : Product;
-import neko.crm.domain.customer : Customer;
+import neko.pim.domain.model : Product, ProductId, MaterialNumber;
+import neko.crm.domain.customer : Customer, CustomerId;
 import neko.events.domain.model : IntegrationEvent;
-import uim.foundation.core.datatypes.identifiers.typed : StringId, LongId, UuidId, TypedIdentifier;
+import uim.foundation.core.datatypes.identifiers.typed : LongId, UuidId, TypedIdentifier;
 import uim.core.datatypes.jsons.convert : toJson, fromIdentifierJson;
 
 void main() {
@@ -15,17 +15,14 @@ void main() {
     product.kind = "goods";
     product.unit = "EA";
     product.validate();
-    alias ProductId = StringId!"Product";
-    alias MaterialNumber = StringId!"MaterialNumber";
-    auto pid = ProductId.fromValue(product.id);
-    auto number = MaterialNumber.fromValue(product.number);
+    auto pid = product.typedId;
+    auto number = product.typedNumber;
     assert(fromIdentifierJson!ProductId(toJson(pid)).value == product.id);
     assert(fromIdentifierJson!MaterialNumber(toJson(number)).value == "000123");
     static assert(!is(ProductId == MaterialNumber));
 
     Customer customer = Customer("000123", "Test");
-    alias CustomerId = StringId!"Customer";
-    assert(CustomerId.fromValue(customer.id).value == "000123");
+    assert(customer.typedId.value == "000123");
     static assert(!is(CustomerId == ProductId));
 
     IntegrationEvent event;
