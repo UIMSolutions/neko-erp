@@ -399,5 +399,16 @@
       }
     ],
     "title": "Inventory Management"
+  },
+  {
+    "id": "files",
+    "title": "Files",
+    "version": "1.5.0-dev.5",
+    "dependencies": [
+      "core",
+      "iam",
+      "audit"
+    ],
+    "contributions": []
   }
 ]

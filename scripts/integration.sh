@@ -22,6 +22,7 @@ cleanup(){
   return "$status"
 }
 trap cleanup EXIT
+export NEKO_FILES_ROOT="$work/files" NEKO_FILES_ALLOW_UNSCANNED=1
 export NEKO_DB="$work/test.sqlite3" NEKO_BIND=127.0.0.1
 # Never run against production: caller must supply a fresh disposable PG database if configured.
 ./neko-erp >"$work/server.log" 2>&1 & pid=$!
@@ -52,3 +53,4 @@ timeout 180 python3 tests/inventory_receipt_http.py
 
 timeout 180 python3 tests/inventory_shipment_http.py
 timeout 180 python3 tests/master_usage_http.py
+timeout 180 python3 tests/files_http.py

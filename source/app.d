@@ -1,3 +1,10 @@
+import neko.files.model : RetentionYears;
+import neko.files.ports : MalwareScanner;
+import neko.files.service;
+import neko.files.filesystem;
+import neko.files.clamd;
+import neko.files.postgres;
+import neko.files.http;
 import neko.masterusage.service;
 import neko.masterusage.postgres;
 import neko.masterusage.http;
@@ -80,7 +87,7 @@ import neko.notifications.adapters.postgres;
 import neko.notifications.adapters.http;
 import neko.notifications.application.service;
 import vibe.core.core : setTimer, Timer;
-import core.time : seconds;
+import core.time : seconds, hours;
 import std.stdio : stderr;
 import neko.platform.adapters.contributionhttp;
 import neko.events.application.bus;
@@ -115,6 +122,11 @@ import neko.iam.application.recovery : recoverSystemAdmin;
 import neko.iam.adapters.recoverypostgres : PostgresSystemAdminRecovery;
 import std.stdio : stdin, writeln;
 import std.exception : enforce;
+private long positive(string name,long fallback,long maximum) {
+    auto value=to!long(environment.get(name,to!string(fallback)));
+    enforce(value>=1 && value<=maximum,"invalid_setting_"~name);
+    return value;
+}
 void main(string[] args) {
     if(args.length > 1) {
         enforce(args.length == 2 && args[1] == "reset-system-admin", "unknown_command");
@@ -276,6 +288,22 @@ void main(string[] args) {
     if(pg !is null) fields=new FieldService(new PostgresFields(pg),customers,new IdentityAuthorization(iam),moduleAccess);
     registerFields(router,iam,audit,fields);
     registerExchange(router,iam,audit,new ExchangeService(customers,new IdentityAuthorization(iam),moduleAccess));
+    FileSettings fileSettings;
+    fileSettings.maxBytes=positive("NEKO_FILES_MAX_MB",25,1024)<<20;
+    fileSettings.quotaBytes=positive("NEKO_FILES_QUOTA_MB",10240,1<<30)<<20;
+    fileSettings.restoreDays=cast(int)positive("NEKO_FILES_RESTORE_DAYS",30,3650);
+    fileSettings.correctionHours=to!int(environment.get("NEKO_FILES_CORRECTION_HOURS","24"));
+    enforce(fileSettings.correctionHours>=0 && fileSettings.correctionHours<=168,"invalid_setting_NEKO_FILES_CORRECTION_HOURS");
+    fileSettings.allowUnscanned=environment.get("NEKO_FILES_ALLOW_UNSCANNED","0")=="1";
+    fileSettings.retention=RetentionYears(cast(int)positive("NEKO_RETENTION_LETTER_YEARS",6,100),cast(int)positive("NEKO_RETENTION_VOUCHER_YEARS",8,100),cast(int)positive("NEKO_RETENTION_BOOKS_YEARS",10,100));
+    FileService files;
+    if(pg !is null) {
+        MalwareScanner scanner;
+        auto clamd=environment.get("NEKO_CLAMD","");
+        if(clamd.length) { import std.string : lastIndexOf; auto i=clamd.lastIndexOf(':'); enforce(i>0,"invalid_clamd_address"); scanner=new ClamdScanner(clamd[0..i],to!ushort(clamd[i+1..$])); }
+        files=new FileService(new PostgresFiles(pg),new FilesystemContent(environment.get("NEKO_FILES_ROOT","data/files")),scanner,new IdentityAuthorization(iam),moduleAccess,new UuidGenerator,new ArgonCredentials,fileSettings,(){import std.datetime : Clock;return Clock.currTime.toUnixTime();});
+    }
+    registerFiles(router,iam,audit,files);
     registerContributions(router, catalog, iam, audit, moduleAccess, customers, products);
     registerIAM(router, iam, audit);
     registerNotifications(router,iam,audit,notifications);
@@ -297,6 +325,8 @@ void main(string[] args) {
     auto settings = new HTTPServerSettings;
     settings.bindAddresses = [environment.get("NEKO_BIND", "127.0.0.1")];
     settings.port = 8080;
+    // Applies to all routes; JSON routes enforce their own smaller limit in requestJson.
+    settings.maxRequestSize = fileSettings.maxBytes + (1UL << 20);
     listenHTTP(settings, router);
     // Opt-in until the target vibe.d and PostgreSQL runtime have been validated.
     Timer workerTimer;
@@ -357,5 +387,20 @@ void main(string[] args) {
         workerArmed=true;
     }
     scope(exit) if(workerArmed) workerTimer.stop();
+    Timer fileTimer;
+    if(files !is null) {
+        size_t round;
+        fileTimer=setTimer(1.hours, () {
+            try {
+                foreach(t;iam.tenants()) if(t.active) {
+                    // One tenant's failure must not stop the others.
+                    try { files.maintain(t.id); if(round%24==0) files.sweep(t.id); }
+                    catch(Exception){stderr.writeln("file_maintenance_failed");}
+                }
+            } catch(Exception){stderr.writeln("file_maintenance_failed");}
+            round++;
+        }, true);
+    }
+    scope(exit) if(files !is null) fileTimer.stop();
     runApplication();
 }

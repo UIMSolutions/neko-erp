@@ -18,7 +18,7 @@ def main():
     engine = os.environ.get('NEKO_CONTAINER_ENGINE', 'podman')
     if engine not in ('podman', 'docker'):
         raise ValueError('NEKO_CONTAINER_ENGINE must be podman or docker')
-    for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','master_usage_http.py','smoke.py','http_retry.py'):
+    for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','master_usage_http.py','files_http.py','smoke.py','http_retry.py'):
         if not (ROOT/'tests'/test).is_file():
             raise SystemExit('Missing test file: '+test)
     if not __import__('shutil').which('psql'):
@@ -67,7 +67,7 @@ def main():
         # Pass credentials through a private env file rather than engine-dependent inheritance.
         with tempfile.TemporaryDirectory(prefix='neko-test-env-') as tmp:
             config=pathlib.Path(tmp)/'app.env'
-            config.write_text(f'NEKO_ADMIN_PASSWORD={admin}\nNEKO_PG_DSN={dsn}\nNEKO_OUTBOX_WORKER=0\n')
+            config.write_text(f'NEKO_ADMIN_PASSWORD={admin}\nNEKO_PG_DSN={dsn}\nNEKO_OUTBOX_WORKER=0\nNEKO_FILES_ALLOW_UNSCANNED=1\n')
             config.chmod(0o600)
             create(('run','-d','--name',app,'--network',network,'-p','127.0.0.1::8080',
                     '--security-opt','no-new-privileges','--cap-drop','ALL','--env-file',str(config),image), ('rm','-f',app))
@@ -101,7 +101,7 @@ def main():
         print('Administrator login passed',flush=True)
         env=dict(os.environ, NEKO_DISPOSABLE_TEST_DB='1', NEKO_TEST_BASE_URL=base,
                  NEKO_ADMIN_PASSWORD=admin, NEKO_PG_DSN=test_dsn, PYTHONDONTWRITEBYTECODE='1')
-        for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','master_usage_http.py'):
+        for test in ('security_http.py','inventory_http.py','inventory_receipt_http.py','inventory_shipment_http.py','master_usage_http.py','files_http.py'):
             try:
                 subprocess.run([sys.executable,'tests/'+test],cwd=ROOT,env=env,check=True,timeout=300)
             except subprocess.CalledProcessError as error:
