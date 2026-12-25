@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1
 node --check web/app.js
-for test in tests/sales_print.js tests/purchase_print.js tests/inventory_workspace.js tests/delivery_reservation_workspace.js tests/workspace_navigation.js tests/iam_object_workspace.js tests/iam_access_workspace.js tests/master_object_workspace.js tests/master_usage_workspace.js; do
+for test in tests/sales_print.js tests/purchase_print.js tests/inventory_workspace.js tests/delivery_reservation_workspace.js tests/workspace_navigation.js tests/iam_object_workspace.js tests/iam_access_workspace.js tests/master_object_workspace.js tests/master_usage_workspace.js tests/attachments_workspace.js; do
   node "$test"
 done
 python3 tests/manifest.py

@@ -7,6 +7,13 @@ services:
       NEKO_PG_SKIP_MIGRATIONS: ${NEKO_PG_SKIP_MIGRATIONS:-0}
       NEKO_PG_POOL_SIZE: ${NEKO_PG_POOL_SIZE:-4}
       NEKO_OUTBOX_WORKER: ${NEKO_OUTBOX_WORKER:-0}
+      NEKO_FILES_MAX_MB: ${NEKO_FILES_MAX_MB:-25}
+      NEKO_FILES_QUOTA_MB: ${NEKO_FILES_QUOTA_MB:-10240}
+      NEKO_FILES_ALLOW_UNSCANNED: ${NEKO_FILES_ALLOW_UNSCANNED:-0}
+      NEKO_FILES_CORRECTION_HOURS: ${NEKO_FILES_CORRECTION_HOURS:-24}
+      NEKO_CLAMD: ${NEKO_CLAMD:-}
+    volumes:
+      - neko_files:/data/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -15,3 +22,5 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+volumes:
+  neko_files:

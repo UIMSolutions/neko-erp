@@ -310,7 +310,7 @@ final class IdentityService {
                                         "sales.quotations.convert",
                                         "sales.calculation.use", "sales.tax.read",
                                         "sales.tax.manage",
-                                        "sales.discounts.apply"
+                                        "sales.discounts.apply", "files.hold.manage"
                                     ].canFind(p) && (g.accessScope != "relation" || p == "crm.customers.read") && !a
                                     .canFind(p))
                                     a ~= p;
@@ -447,7 +447,7 @@ final class IdentityService {
                         "sales.quotations.release", "sales.quotations.reject",
                         "sales.quotations.convert", "sales.calculation.use",
                         "sales.tax.read", "sales.tax.manage",
-                        "sales.discounts.apply"
+                        "sales.discounts.apply", "files.hold.manage"
                     ].canFind(permission)) {
                     auto now = Clock.currTime.toUnixTime();
                     foreach (g; store.grants(session.tenant))

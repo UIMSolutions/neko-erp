@@ -1,0 +1,953 @@
+VIBE.D CLEAN HEXAGONAL ARCHITECTURE - ENHANCED SPECIFICATION
+============================================================
+
+Baseline:  vibed-ch-architecture (vibe.d 0.10.7, tabler.io, Diet, htmx, uim-*)
+Adds:      collapsible left and right sidebars, roles and rights with a web
+           interface, file storage, English/German user interface
+Target:    ERP applications with a functional scope modelled on SAP S/4HANA
+
+"myapp" is the placeholder package name from the baseline.
+MUST marks a rule that implementation and review have to enforce.
+
+
+1. OVERVIEW
+===========
+
+1.1 What stays unchanged
+------------------------
+- The layers domain, application, ports, infrastructure, presentation and
+  persistence, and their directory layout under source/uim/myapp/.
+- vibe.d 0.10.7 with uim-foundation, uim-framework and uim-domains.
+- Server-side rendering with Diet templates, tabler.io styling and htmx.
+  tabler.io and htmx are served by the application itself, not from a CDN.
+- Configuration precedence: config/ defaults, then environment variables.
+- At least an in-memory and a filesystem implementation of every repository.
+- README.md, naf.md and uml.md for every module.
+
+1.2 What is added
+-----------------
+- Left sidebar:   navigation, filtered by rights, collapsible to an icon rail.
+- Right sidebar:  context for the current object (help, attachments, history,
+                  related objects), collapsible, loaded only when open.
+- Rights:         permission catalogue, roles, assignments limited by
+                  organization and time, admin screens, audit trail.
+- File storage:   metadata in the database, content in a replaceable store,
+                  access derived from the business object a file belongs to.
+- Languages:      English and German from key-based catalogues, switchable at
+                  any time and stored per user.
+
+1.3 Functional scope modelled on SAP S/4HANA
+--------------------------------------------
+The system reimplements comparable business functions. It contains no SAP code
+and does not promise compatibility with SAP interfaces. Each area is a module
+with its own permissions, navigation entries and translations.
+
+  Module id     Comparable area         Core objects
+  ------------  ----------------------  -------------------------------------
+  masterdata    Business Partner,       partner, product, unit, price
+                Material Master
+  finance       Financial Accounting    chart of accounts, journal entry,
+                                        open item, payment, fiscal period
+  controlling   Controlling             cost center, profit center, order
+  sales         Sales (order-to-cash)   quotation, order, delivery, invoice
+  purchase      Sourcing and            requisition, RFQ, order, goods
+                Procurement             receipt, invoice check
+  inventory     Inventory and           warehouse, location, stock movement,
+                Warehouse Management    stock count
+  production    Manufacturing           bill of material, routing, order
+  quality       Quality Management      inspection lot, defect
+  maintenance   Asset Management        equipment, maintenance order
+  projects      Project System          project, work package
+  reporting     Embedded Analytics      read-only reports over the modules
+
+S/4HANA principles adopted by all modules:
+- Document flow: every follow-on document stores a reference to its source.
+- One journal as the single source for finance and controlling. Posted entries
+  are never changed; corrections are made by reversal.
+- Organizational structure (company code, plant, sales organization,
+  purchasing organization) that rights and documents both refer to.
+- Number ranges per document type, organization and fiscal year.
+- Explicit document states with a permission for each state transition.
+- Role-based start page with tiles, list pages and object pages.
+
+
+2. UPDATED ARCHITECTURE
+=======================
+
+2.1 Directory additions
+-----------------------
+Only additions are shown. Existing directories keep their meaning.
+
+  config/
+    i18n/en/<namespace>.json         English catalogue
+    i18n/de/<namespace>.json         German catalogue
+    modules/<module>.json            module manifest (see 2.3)
+  data/files/                        default file content root (not in git)
+  public/                            tabler.io, htmx, app.css, shell.js
+  views/
+    layout/shell.dt                  page frame with both sidebars
+    layout/sidebar_left.dt
+    layout/sidebar_right.dt
+    admin/access/*.dt                rights administration
+    files/*.dt                       file list, upload, attachment panel
+  source/uim/myapp/
+    domain/entities/                 Role, RoleAssignment, StoredFile,
+                                     FileVersion, UserPreferences
+    domain/types/                    Permission, AccessScope, AccessFilter,
+                                     LanguageCode, MessageKey, OwnerRef
+    domain/services/                 AuthorizationPolicy,
+                                     SegregationOfDutiesPolicy, FilePolicy
+    application/usecases/access/     manage roles and assignments
+    application/usecases/files/      upload, download, delete, restore
+    application/usecases/preferences/
+    application/services/            AccessService, NavigationService
+    ports/services/                  Authorizer, Translator,
+                                     AttachmentOwnerResolver
+    ports/repositories/              RoleRepository, AssignmentRepository,
+                                     FileRepository, PreferencesRepository
+    ports/storages/                  FileContentStorage
+    ports/gateways/                  MalwareScanner
+    infrastructure/security/         sessions, CSRF protection
+    infrastructure/configuration/    catalogue and manifest loader
+    infrastructure/workers/          file scan, file cleanup
+    persistence/storages/            FilesystemContentStorage,
+                                     MemoryContentStorage
+    presentation/web/                shell, admin, files, preferences
+
+ERP modules become subfolders inside each layer, for example
+domain/entities/finance/ and application/usecases/finance/. This keeps the
+fixed layout. A module MUST NOT import another module's domain or persistence;
+it uses that module's ports or reacts to its events.
+
+public/ is new because the baseline requires self-hosted assets but names no
+directory for them.
+
+2.2 Request flow
+----------------
+1. Middleware creates a request ID and sets the security headers.
+2. The session is resolved. Browsers send a cookie; API clients send a JWT
+   bearer token. Both lead to the same RequestContext.
+3. RequestContext is built: tenant, user, organization, access version,
+   language, request ID.
+4. For changing browser requests the CSRF token is checked.
+5. The route guard checks the coarse permission of the route.
+6. The use case makes the binding decision for the concrete object.
+7. The repository applies the AccessFilter inside the query.
+8. Presentation renders a full page or an htmx fragment in the user's language.
+
+Browser session:
+- Cookie attributes: HttpOnly, Secure, SameSite=Lax.
+- The token holds user, tenant, session ID and expiry. It holds no
+  permissions and no language, so changes to either take effect immediately.
+- The session ID is checked against the session store, so logout and account
+  deactivation take effect immediately.
+
+CSRF protection:
+- The token travels in a request header, set once with hx-headers on <body>.
+- It MUST NOT travel as a form field: uploads have to be rejected before their
+  body is read.
+- Plain HTML forms that change data are not used after login.
+
+2.3 Module manifest
+-------------------
+One manifest per module connects navigation, rights, languages and files.
+It is validated at startup; an invalid manifest stops the start.
+
+  {
+    "id": "purchase",
+    "titleKey": "purchase.title",
+    "dependencies": ["masterdata"],
+    "permissions": [
+      "purchase.order.read", "purchase.order.create",
+      "purchase.order.update", "purchase.order.release"
+    ],
+    "navigation": [
+      { "id": "purchase.orders", "labelKey": "purchase.nav.orders",
+        "icon": "shopping-cart", "route": "/purchase/orders",
+        "permission": "purchase.order.read", "group": "procurement" }
+    ],
+    "contextPanels": ["help", "attachments", "history", "related"],
+    "attachmentOwners": [
+      { "type": "purchase.order", "read": "purchase.order.read",
+        "write": "purchase.order.update", "retention": "letter" }
+    ]
+  }
+
+Validation rules:
+- Every permission used by navigation or attachmentOwners exists.
+- Every titleKey and labelKey exists in both languages.
+- Every attachment owner type has a registered resolver (see 6.5) and a known
+  retention class (see 6.7).
+- Dependencies exist and contain no cycle.
+
+2.4 Data model additions
+------------------------
+Every table has tenant_id as the first part of its key. A single-tenant
+application uses the constant tenant "default".
+
+  org_unit           id, parent_id, type, name, active
+  role               id, name_en, name_de, is_system, version
+  role_permission    role_id, permission
+  role_assignment    id, user_id, role_id, scope, org_unit_id,
+                     valid_from, valid_to, assigned_by, version
+  sod_rule           id, permission_a, permission_b, severity
+  access_version     version (one row per tenant)
+  user_preferences   user_id, language, theme, left_open, right_open
+  folder             id, parent_id, name, org_unit_id
+  stored_file        id, owner_type, owner_id, display_name,
+                     current_version, status, legal_hold,
+                     created_by, created_at, deleted_at, version
+  file_version       file_id, number, storage_key, size, media_type,
+                     sha256, scan_status, created_by, created_at
+  audit_event        id, at, actor, action, object_type, object_id,
+                     outcome, request_id, detail
+
+Notes:
+- In user_preferences, language, left_open and right_open may be null, which
+  means "not chosen yet".
+- "version" columns on role, role_assignment and stored_file serve optimistic
+  locking. A stale save returns 409 and shows the current state.
+- Multilingual business data uses a text table per entity, for example
+  product_text(product_id, language, name, description).
+
+2.5 Shell and htmx rules
+------------------------
+- The shell consists of header, left sidebar, main area and right sidebar.
+- Navigation swaps only the main area and pushes the URL. The response also
+  replaces the active navigation marker and the right sidebar's object
+  reference by out-of-band swap.
+- A request with HX-Request receives a fragment. A request without it, or with
+  HX-History-Restore-Request, receives the full page. Such responses carry
+  "Vary: HX-Request, HX-History-Restore-Request".
+- htmx history snapshots are disabled (historyCacheSize = 0) because they
+  would leave business data in browser storage after logout.
+- An expired session answers htmx requests with HX-Redirect to the login page.
+  Otherwise the login form would be swapped into the main area.
+- htmx MUST be configured to display 403, 409, 413 and 422 responses, which it
+  does not swap by default.
+- The Content Security Policy allows scripts only from the application itself.
+  htmx therefore runs with allowEval = false and without its injected
+  indicator styles, which move into app.css.
+- Pages with user data are sent with "Cache-Control: private, no-store".
+  Files in public/ have versioned names and may be cached for a long time.
+
+
+3. FEATURE: COLLAPSIBLE LEFT SIDEBAR
+====================================
+
+3.1 Purpose and content
+-----------------------
+- Main navigation, grouped by business process.
+- Built from the module manifests by NavigationService.
+- An entry appears only if its module is active and the user holds its
+  permission in at least one scope. Empty groups are omitted.
+- Hiding an entry is a convenience, never a protection. Route and use case
+  check again.
+
+3.2 Placement
+-------------
+- Frontend:   views/layout/sidebar_left.dt, public/shell.js, public/app.css
+- Backend:    application/services/NavigationService, PreferencesRepository
+- Data:       user_preferences.left_open
+
+3.3 Behaviour
+-------------
+- 992 px and wider: expanded (about 15 rem) or collapsed to an icon rail (about
+  4 rem). In the rail, labels are available as tooltips and to screen readers.
+- Below 992 px: an off-canvas panel opened from the header. It always starts
+  closed, and the stored desktop state is neither used nor changed.
+- Default when nothing is stored: expanded.
+
+3.4 Saving the state
+--------------------
+1. The user presses the toggle. shell.js changes the CSS class immediately.
+2. The browser sends PATCH /ui/preferences with only {"leftOpen": false}.
+3. The server stores this single field and answers 204.
+4. On the next full page load the server renders the correct class directly.
+
+The database is the only store. There is no localStorage copy, so there is no
+flicker on load, no second source of truth, and the state follows the user to
+other devices. If saving fails, the sidebar stays as the user set it until the
+next full load.
+
+3.5 Accessibility
+-----------------
+- The toggle is a <button> with aria-expanded, aria-controls and a translated
+  label.
+- The active entry has aria-current="page".
+- Keyboard focus stays on the toggle after collapsing.
+- The animation is disabled for prefers-reduced-motion.
+
+
+4. FEATURE: COLLAPSIBLE RIGHT SIDEBAR
+=====================================
+
+4.1 Purpose and content
+-----------------------
+The right sidebar shows information about the object in the main area. It never
+contains a mandatory step of a process.
+
+- Help:         explanation of the current page in the user's language.
+- Attachments:  files of the object, with upload if the user may write.
+- History:      audit events of the object.
+- Related:      preceding and following documents (document flow).
+
+4.2 Placement
+-------------
+- Frontend:   views/layout/sidebar_right.dt, one partial per panel
+- Backend:    GET /context/{ownerType}/{ownerId}/{panel}
+- Data:       user_preferences.right_open; otherwise data of the panels
+
+4.3 Behaviour
+-------------
+- 1200 px and wider: docked next to the main area (about 20 rem) or collapsed
+  to a narrow rail.
+- 992 to 1199 px: overlays the main area, so that two open sidebars never
+  squeeze the content.
+- Below 992 px: off-canvas panel from the right. Opening one sidebar closes
+  the other.
+- Default when nothing is stored: collapsed.
+- State is saved as described in 3.4, using the field rightOpen.
+
+4.4 Loading and rights
+----------------------
+- Collapsed: no panel content is requested.
+- Opening the sidebar, or navigating while it is open, loads the active panel.
+- Each panel request is authorized separately:
+  - Help needs a signed-in user.
+  - Attachments and Related need read access to the object. Related lists
+    only documents the user may read.
+  - History additionally needs audit.event.read.
+- Panels without permission are omitted, not shown as an error.
+- shell.js drops answers for an object that is no longer displayed, so fast
+  navigation cannot show the attachments of the previous object.
+
+
+5. FEATURE: ROLES AND RIGHTS WITH WEB INTERFACE
+===============================================
+
+5.1 Permission model
+--------------------
+Role-based access control with a data scope. A decision answers: may this user
+perform this action on this object, now?
+
+- Permission:   <module>.<object>.<action>, for example sales.order.release.
+                Defined in manifests; it cannot be created in the web
+                interface.
+- Role:         named set of permissions.
+- Assignment:   user + role + scope + validity period.
+- Scope:
+  - own      objects assigned directly to the given organizational unit
+  - subtree  that unit and all units below it
+  - tenant   all objects of the tenant, including those without a unit
+
+Decision rules, in this order:
+1. Different tenant: denied.
+2. User, or organizational unit of the object, inactive: denied.
+3. At least one currently valid assignment contains the permission and its
+   scope covers the object: allowed.
+4. Otherwise: denied.
+
+Rights only add up; there are no negative rights in the baseline. Permission
+and scope MUST come from the same assignment: read access in plant A plus
+release rights in plant B do not give release rights in plant A.
+
+SAP orientation: a permission corresponds roughly to an authorization object
+with an activity, a role to a PFCG role, and the scope to organizational
+levels.
+
+5.2 Enforcement points
+----------------------
+- Navigation and buttons:  hide what is not allowed (convenience only).
+- Route guard:             coarse check; 401 without session, 403 without the
+                           permission.
+- Use case:                binding check with the concrete object, through the
+                           Authorizer port. Applies equally to web, REST,
+                           OData and CLI.
+- Repository:              applies the AccessFilter in lists, counts, search
+                           and exports, so that paging and totals are correct.
+
+If a user has the permission in general but not for the requested object, the
+answer is 404. It does not reveal that the object exists.
+
+  interface Authorizer {
+      AccessFilter filterFor(in RequestContext ctx, Permission permission);
+      void require(in RequestContext ctx, Permission permission,
+                   in ResourceRef resource);   // throws AccessDenied
+  }
+
+5.3 Caching and withdrawal of rights
+------------------------------------
+- Resolved rights are cached per tenant, user and access version.
+- Each change to roles, assignments, users or organizational units increments
+  access_version in the same transaction. The next request sees the change.
+- access_version is read once per request, never cached across requests.
+- A cache entry also ends at the next valid_from or valid_to of the user's
+  assignments. Otherwise expired rights would survive in the cache.
+
+5.4 Predefined roles
+--------------------
+System roles are delivered with the application and cannot be edited, but they
+can be copied. "manage" below means create and update.
+
+  Role                    Main permissions
+  ----------------------  --------------------------------------------------
+  system_admin            all permissions of all modules, scope "tenant",
+                          including business data and files
+  access_admin            access.user.*, access.role.read,
+                          access.assignment.manage
+  auditor                 all *.read permissions, audit.event.read
+  employee                own profile, own requisitions, files in released
+                          folders
+  masterdata_steward      masterdata.* (manage and read)
+  accountant              finance.journal.read/create/post, open items
+  finance_manager         finance.*.read, finance.period.close,
+                          finance.payment.approve
+  controller              controlling.*, finance.*.read, reporting.*
+  purchaser               purchase.rfq.*, purchase.order.create/update/read
+  purchase_approver       purchase.requisition.approve,
+                          purchase.order.release
+  sales_representative    sales.quotation.*, sales.order.create/update/read
+  sales_manager           sales.*.read, sales.order.release,
+                          sales.discount.apply
+  warehouse_clerk         inventory.movement.post, purchase.receipt.post,
+                          sales.delivery.ship
+  production_planner      production.*, inventory.stock.read
+
+The wildcards are shorthand in this document. Stored roles contain explicit
+permissions, so that a new module version never extends a role silently.
+The only exception is system_admin, which always holds the complete catalogue.
+
+Because system_admin can read and change all business data of its tenant:
+- Only a few named people should have the role, and nobody should use it for
+  daily work. Use access_admin for ordinary user administration.
+- The role gives no access to other tenants.
+- It does not override business rules: posted entries, retention periods and
+  legal holds apply to system_admin as well.
+- Its actions are audited like those of every other user.
+
+5.5 Segregation of duties
+-------------------------
+Rules name two permissions that one person should not hold together.
+Delivered examples:
+- purchase.order.create      with purchase.order.release
+- purchase.order.create      with purchase.receipt.post
+- finance.payment.create     with finance.payment.approve
+- masterdata.bank.update     with finance.payment.create
+- access.assignment.manage   with finance.journal.post
+
+Severity "block" prevents saving. Severity "warn" requires a reason, which is
+audited. The check covers all assignments of a user that overlap in time and
+scope. It runs when assigning a role and when changing a role's permissions,
+in the latter case for every user who has the role.
+
+system_admin necessarily violates every rule. Assigning it is therefore
+treated as "warn" instead of "block": a reason is required and audited. The
+conflicts screen lists its holders separately.
+
+5.6 Protection of the administration itself
+-------------------------------------------
+- Nobody can change their own assignments.
+- Roles containing access.* permissions can only be assigned by system_admin.
+- The last active system_admin cannot be deactivated or lose the role. This is
+  checked inside the transaction with a lock, because two parallel requests
+  could otherwise each remove one of the last two.
+- Each administrative change and its audit event are written in the same
+  transaction, with the old and new value.
+- Recovery without a working administrator is an offline CLI command.
+
+5.7 Screens of the admin web interface
+--------------------------------------
+All screens are under /admin/access. Users without permission see neither the
+menu entry nor the page.
+
+1. Users                         /admin/access/users
+   - List with search, status and organization filter, and paging.
+   - Actions: create, activate, deactivate. Users are not deleted, because
+     documents and audit events refer to them.
+   - Permission: access.user.read, access.user.manage
+
+2. User details                  /admin/access/users/{id}
+   - Tabs: master data, role assignments, effective rights, history.
+   - The assignment form contains role, scope, organizational unit, valid from
+     and valid to, and shows conflicts before saving.
+   - Permission for assignments: access.assignment.manage
+
+3. Roles                         /admin/access/roles
+   - List with number of users, system or custom, and last change.
+   - Actions: create, copy, delete (only custom roles without assignments).
+   - Permission: access.role.read, access.role.manage
+
+4. Role details                  /admin/access/roles/{id}
+   - Name in English and German.
+   - Permission matrix: objects as rows, actions as columns, grouped by module.
+   - Before saving: added and removed permissions, number of affected users,
+     and conflicts.
+
+5. Organization                  /admin/access/organization
+   - Tree of organizational units; create, move, deactivate.
+   - Moving a unit shows which assignments change their reach.
+   - Permission: organization.read, organization.manage
+
+6. Check access                  /admin/access/check
+   - Input: user, permission, object. Output: allowed or denied, and which
+     assignment or missing condition is the reason.
+   - Permission: access.assignment.read
+
+7. Segregation of duties         /admin/access/conflicts
+   - Rules, and users who currently violate them.
+   - Permission: access.sod.read, access.sod.manage
+
+8. Audit log                     /admin/access/audit
+   - Filter by time, person, action and object; export as CSV.
+   - Permission: audit.event.read; export needs audit.event.export
+
+5.8 Interaction with other components
+-------------------------------------
+- Left sidebar:   entries come from the same Authorizer as the use cases.
+- Right sidebar:  every panel is authorized separately.
+- Files:          rights derive from the owning object (section 6).
+- Languages:      permission labels come from the catalogue under
+                  "permission.<name>". Custom role names have two columns.
+
+
+6. FEATURE: FILE STORAGE
+========================
+
+6.1 Approach
+------------
+- Metadata is stored in the database, content in a FileContentStorage.
+- Default: filesystem, root from configuration, outside public/.
+- Later, S3-compatible object storage can be added as another adapter without
+  changing use cases.
+- Storage key: <tenant>/<first two characters>/<random UUID>. It never contains
+  a user-supplied name.
+- Identical content is not shared between files. Sharing would complicate
+  deletion and could reveal across tenants that a document exists.
+
+  interface FileContentStorage {
+      StagedContent stage(string tenant, InputStream source, ulong maxBytes);
+      void commit(in StagedContent staged, string storageKey);
+      InputStream open(string storageKey, ulong offset, ulong length);
+      void remove(string storageKey);
+  }
+
+StagedContent carries size, SHA-256 and the first bytes for type detection.
+The stream type above stands for the project's own port type; vibe.d stream
+types do not appear in ports.
+
+6.2 Ownership
+-------------
+- Every file belongs to exactly one owner: a business object or a folder.
+- Folders carry an organizational unit and have their own permissions
+  files.folder.read and files.folder.write.
+- To use a file in a second object, it is copied. One owner per file keeps
+  the question "who may read this?" unambiguous.
+- New content for an existing file creates a new version. Old versions stay
+  readable until the file is purged.
+
+6.3 Upload flow
+---------------
+POST /files?ownerType=...&ownerId=...&name=...
+
+One file per request. The request body is the file itself
+(application/octet-stream), not a multipart form; shell.js sends it and shows
+the progress. The reason is given in 8.3.
+
+1. Check session, CSRF header and Content-Length before reading the body. A
+   missing Content-Length is answered with 411, an excessive one with 413.
+2. Load the owner and check write access to it.
+3. Check quota.
+4. Stream the content to a staging area on the same volume. Calculate SHA-256
+   and abort when the limit is exceeded.
+5. Determine the media type from the content and compare it with the allowed
+   list. The type sent by the browser is not trusted.
+6. Clean the display name: remove path parts and control characters, limit
+   the length.
+7. Move the content to its final key.
+8. In one database transaction: check write access and quota again, then write
+   stored_file, file_version, the audit event and a scan job.
+9. Answer 201. In the browser, the attachment panel is replaced.
+
+Errors:
+- Failure in steps 4 to 6: staging data is deleted at once.
+- Failure between 7 and 8: content without metadata remains. Once it is older
+  than 24 hours, the cleanup worker moves it to a separate directory. It MUST
+  NOT delete it: started with a wrong or restored database, the worker would
+  otherwise erase the entire store.
+- The reverse case, metadata without content, cannot arise from this order.
+
+6.4 Malware scan
+----------------
+- scan_status: pending, clean, infected, failed, not_scanned.
+- A worker passes the content to the MalwareScanner port and stores the result.
+- Only "clean" files can be downloaded.
+- Without a scanner, files receive "not_scanned". They can be downloaded only
+  if files.allowUnscanned is explicitly set to true. The default is false.
+- Infected files are blocked, and the uploader and administrators are notified.
+
+6.5 Access control
+------------------
+Each module registers a resolver for its owner types:
+
+  interface AttachmentOwnerResolver {
+      ResourceRef resolve(in RequestContext ctx, OwnerRef owner);
+      bool allowsChange(in RequestContext ctx, OwnerRef owner);
+  }
+
+  Action             Condition
+  -----------------  ----------------------------------------------------
+  View, download     read permission of the owner, for this object
+  Upload, version    write permission of the owner, and allowsChange
+  Delete, restore    write permission of the owner, allowsChange, and
+                     neither legal hold nor a running retention period
+                     (exception: correction window, see 6.7)
+  Set legal hold     files.hold.manage and read permission of the owner
+  Manage quotas      files.settings.manage
+
+- allowsChange returns false for posted accounting documents, for example.
+  Their attachments can then neither be replaced nor deleted.
+- An unknown owner type is always denied.
+- There are no public links. The file ID alone never grants access.
+- system_admin can access all files of its tenant, because the role holds the
+  permissions of every owner type. There is no separate bypass in the code.
+
+6.6 Download flow
+-----------------
+GET /files/{id}/content, optionally ?version=n
+
+1. Load metadata within the tenant.
+2. Check read access to the owner. If missing, answer 404.
+3. Check scan_status and deletion state.
+4. Record the download in the audit log.
+5. Stream the content, with support for single byte ranges.
+
+Response headers:
+- Content-Disposition: attachment, with an ASCII name and filename* for
+  umlauts and other characters.
+- Content-Type: the detected type; X-Content-Type-Options: nosniff.
+- Content-Security-Policy: sandbox; default-src 'none'.
+- Cache-Control: private, no-store.
+
+A preview in the browser is limited to PNG, JPEG and PDF. HTML and SVG are
+always delivered as downloads because they can contain scripts.
+
+6.7 Deletion and retention
+--------------------------
+- Deleting marks the file. It can be restored for 30 days (configurable).
+- Afterwards the cleanup worker purges it: first it marks the metadata as
+  purging, then it removes the content, then the metadata. The steps can be
+  repeated after a crash.
+- A file under legal hold or within its retention period can be neither
+  deleted nor purged, by any role. The only exception is the correction of
+  mistaken uploads described below.
+- Backups cover database and content together. A checking command reports
+  missing and surplus content and checksum mismatches.
+
+Statutory retention periods (defaults for Germany):
+
+  Class        Period     Applies to
+  -----------  ---------  -------------------------------------------------
+  books        10 years   ledgers, journals, inventories, annual financial
+                          statements, management reports, and the procedures
+                          and documentation needed to understand them
+  voucher       8 years   accounting vouchers, including invoices issued
+                          and received
+  letter        6 years   commercial and business letters received, copies
+                          of those sent, other documents relevant for tax
+  none          -         everything without a statutory period
+
+Legal basis: section 147 AO, section 257 HGB, section 14b UStG. Checked
+in December 2026. The legal or tax department must confirm the periods and the
+assignment of document types before productive use.
+
+Rules:
+- Each attachment owner type names its class in the manifest with the field
+  "retention". The field is mandatory, so that no type is forgotten. If a
+  document falls into several classes, the longest period applies.
+- The period starts at the end of the calendar year in which the document was
+  created or the last entry was made. For annual financial statements, use the
+  year of adoption if it is later than the year of preparation.
+  Example: an invoice from 10 March 2026 is kept until 31 December 2034.
+- Correction of mistakes: within 24 hours of the upload (configurable, can be
+  switched off), a user with write permission may delete a file that never
+  belonged to the document. A reason is mandatory and is kept in the audit
+  log. A legal hold prevents this as well.
+- The owner's resolver supplies the relevant date. The upload date is not used,
+  because documents are often attached later.
+- Tax law extends the period while the documents matter for taxes whose
+  assessment period is still open, for example during a tax audit. The system
+  cannot detect this; the responsible department sets a legal hold.
+- The end date is calculated, not stored, so that a change of the law applies
+  to existing files. Periods are configuration, not code.
+- The end of a period does not delete a file automatically. The file appears in
+  a review list in /admin/files, where a person approves the deletion.
+- The review list must be processed regularly, because personal data may not be
+  kept without a reason once the period has ended.
+- Retention also applies to the business documents themselves and to their
+  database records, not only to their files.
+
+6.8 Screens
+-----------
+- Attachment panel in the right sidebar: list, drag and drop, progress, scan
+  status, versions, delete.
+- File workspace /files: folders by default, or attachments of one selected
+  owner type. Limiting the view to one type allows the matching AccessFilter
+  to run in the query, so that paging stays correct.
+- Storage administration /admin/files: usage, quotas, blocked files, expired
+  retention periods awaiting review, legal
+  hold.
+
+
+7. FEATURE: ENGLISH AND GERMAN WEB INTERFACE
+============================================
+
+7.1 Storing translations
+------------------------
+- Catalogues: config/i18n/<language>/<namespace>.json, one namespace per module
+  plus common, error, permission and help.
+- Keys describe meaning, not the English text: "purchase.order.action.release".
+- Placeholders have names: "Order {number} was released."
+- Plural forms use the variants "one" and "other", which are sufficient for
+  English and German.
+- Catalogues are loaded and validated once at startup and are then read-only.
+
+  config/i18n/en/purchase.json
+    { "purchase.order.action.release": "Release",
+      "purchase.order.count": { "one": "{n} order", "other": "{n} orders" } }
+
+  config/i18n/de/purchase.json
+    { "purchase.order.action.release": "Freigeben",
+      "purchase.order.count": { "one": "{n} Bestellung",
+                                "other": "{n} Bestellungen" } }
+
+vibe.d has its own compile-time translation support for web interfaces. It is
+not used here, because notifications, CLI, exports and module manifests need
+the same texts outside of web templates.
+
+7.2 Placement
+-------------
+- Port:           ports/services/Translator
+- Loader:         infrastructure/configuration/
+- Presentation:   Diet templates call t("key") with the language of the
+                  request.
+- Domain:         knows no language. Exceptions contain a MessageKey and
+                  parameters; presentation translates them.
+- JavaScript:     shell.js contains no texts. It reads them from data
+                  attributes rendered by the server.
+
+7.3 Determining the language
+----------------------------
+The first match wins:
+1. Saved language of the signed-in user
+2. Cookie "lang" (choice on the login page)
+3. Accept-Language header
+4. i18n.defaultLanguage from the configuration (en)
+
+If a user signs in without a saved language, the cookie choice is stored in the
+profile. <html lang> is always set to the result.
+
+7.4 Switching
+-------------
+1. The user selects "Deutsch" or "English" in the header. The names are always
+   shown in their own language, without flags.
+2. If a form has unsaved changes, a confirmation appears first.
+3. PATCH /ui/preferences with {"language": "de"} stores the choice. On the
+   login page, POST /ui/language sets only the cookie.
+4. The server answers with HX-Refresh. The complete page is reloaded, so that
+   navigation, main area and right sidebar change together.
+5. The URL stays the same, because it contains no language.
+
+7.5 Numbers, dates and input
+----------------------------
+- German:   1.234,56 and 24.12.2026
+- English:  1,234.56 and 24 Dec 2026 (unambiguous for US and UK readers)
+- Database, REST, OData and events always use language-neutral values: decimal
+  strings, ISO dates, UTC timestamps, ISO currency codes.
+- Every form contains the language it was rendered in, and the server parses
+  input according to that field, not the current preference. If the language is
+  switched in a second tab, "1.234" could otherwise be read as 1.234 instead
+  of 1234.
+- Sorting of displayed lists follows the language; keys and codes do not.
+
+7.6 Content that is not in the catalogue
+----------------------------------------
+- Master data texts: text tables per language (2.4). If a text is missing, the
+  other language is shown and marked.
+- User input and file names are never translated.
+- Audit events store action codes and parameters. The text is created on
+  display, so each reader sees it in their own language.
+- Notifications and e-mails use the recipient's language, not the sender's.
+- Printed documents for business partners use the partner's language.
+
+7.7 Missing translations
+------------------------
+- Build: a test fails if a key or placeholder exists in only one language.
+- Runtime: fallback to English, then to the key itself, with a log entry.
+
+
+8. IMPLEMENTATION NOTES
+=======================
+
+8.1 Order of implementation
+---------------------------
+Each step is usable and testable on its own.
+
+1. Foundation:  RequestContext, Translator with catalogues, module manifests,
+                self-hosted assets, security headers.
+2. Rights:      data model, Authorizer, repository filters, predefined roles.
+3. Shell:       left sidebar with filtered navigation, preferences, language
+                switch, right sidebar with the help panel.
+4. Admin:       users, roles, assignments, organization, access check,
+                conflicts, audit log.
+5. Files:       content storage, upload, download, scan, cleanup, attachment
+                panel, file workspace.
+6. ERP modules: master data, purchase, inventory, sales, then finance and
+                controlling, then the remaining modules.
+
+Rights come before the shell because navigation depends on them. Files come
+after the admin interface because access to folders has to be assignable.
+Finance follows the logistics modules but MUST be complete before their
+documents are posted productively.
+
+8.2 Conflicts found between the features, and their resolution
+--------------------------------------------------------------
+- Both sidebars open on medium screens
+    The right one overlays below 1200 px (4.3).
+- Sidebar state in browser and database
+    Database only, rendered by the server (3.4).
+- Two quick preference changes overwrite each other
+    PATCH changes individual fields only (3.4).
+- Language switch leaves old texts in the sidebars
+    Full page reload instead of a fragment swap (7.4).
+- Language switch while a form is open
+    Confirmation, and the form carries its own language (7.4, 7.5).
+- Withdrawn rights remain effective in cache or token
+    Access version, and no permissions in the token (2.2, 5.3).
+- File rights drift away from object rights
+    Files have no rights of their own; the owner decides (6.5).
+- Rights withdrawn during a long upload
+    Second check inside the final transaction (6.3).
+- CSRF token in a form field would require reading the upload first
+    Token in the header (2.2), file as raw request body (6.3).
+- Right sidebar shows data of the previous object
+    Late answers are discarded (4.4).
+- Browser history shows data after logout
+    No htmx history snapshots, no-store (2.5).
+
+8.3 Configuration
+-----------------
+Environment variables override these defaults, as in the baseline.
+
+  i18n.defaultLanguage         en
+  i18n.languages               [en, de]
+  files.root                   data/files
+  files.maxFileSize            25 MiB
+  files.tenantQuota            10 GiB
+  files.allowedTypes           PDF, PNG, JPEG, plain text, CSV, DOCX, XLSX
+  files.allowUnscanned         false
+  files.restoreDays            30
+  files.correctionHours        24
+  retention.books.years        10
+  retention.voucher.years      8
+  retention.letter.years       6
+  security.sessionIdleMinutes  30
+
+Request size and uploads in vibe.d (checked in the source of vibe-http 1.6.4,
+which vibe.d 0.10.7 uses in neko-erp):
+- maxRequestSize applies to the whole server and defaults to 2 MiB. It must be
+  raised to at least files.maxFileSize. Middleware then MUST enforce a small
+  limit (for example 1 MiB) on all other routes.
+- Multipart bodies are parsed only when req.files or req.form is accessed, but
+  each file is first written completely to a system temporary file. The raw
+  request body avoids this second copy and allows the limit and SHA-256 to be
+  handled while streaming through req.bodyReader.
+- Upload handlers MUST NOT access req.form, req.files or req.json, because
+  these consume the body.
+
+8.4 Tests
+---------
+- Domain:       decision rules, scopes, validity limits, conflicts.
+- Contract:     the same test suite for every implementation of a repository
+                or content storage.
+- Rights:       for each route: no session, no permission, wrong organization,
+                wrong tenant, allowed. A route without a declared permission
+                fails the build.
+- Files:        wrong type, limit exceeded, path in the file name, umlauts,
+                abort between steps 7 and 8, download before the scan.
+- Retention:    start at the end of the year, longest class wins, legal hold,
+                and refusal of early deletion for system_admin too.
+- Languages:    matching keys and placeholders; no fixed texts in templates.
+- Browser:      both sidebars at 375, 1024 and 1440 px, in both languages,
+                keyboard only, and after navigating back.
+
+8.5 Acceptance criteria
+-----------------------
+- Sidebar states and language are unchanged after signing in on another device.
+- A withdrawn right takes effect with the user's next request.
+- A user without access to an object cannot recognise that its files exist.
+- After a language switch, no text of the previous language is left on the
+  page, apart from user data.
+- No route, including OData and CLI, bypasses the Authorizer.
+
+8.6 Documentation
+-----------------
+Per module, update:
+- README.md:  setup, configuration, manifest, permissions
+- naf.md:     new services and their logical data model
+- uml.md:     component diagram, sequence diagrams for upload and
+              authorization, class diagram for roles and files
+
+8.7 Applying this specification to neko-erp
+-------------------------------------------
+neko-erp uses the package root neko and one package per module instead of
+uim.myapp with folders per layer. Its separation of domain, application, ports
+and adapters is equivalent. Keep it; moving the code would add no value.
+
+Already present:
+- Both sidebars with toggles and responsive layout (web/index.html, app.js).
+- Tenants, users, roles, organization tree, scopes own/subtree/tenant,
+  time-limited grants, relationships, and an AccessFilter in the repositories.
+- Admin workspaces for users and roles, and an audit log.
+- The built-in admin role with full access to business data, as in 5.4.
+- English and German, stored per user in neko_preferences.
+- Module contributions in web/modules.json, including both languages.
+
+Differences to resolve:
+- File storage is missing completely. This is the largest work item.
+- Sidebar state is only in localStorage: add two nullable columns to
+  neko_preferences. The update must become field by field.
+- Translations are spread over app.js, partly as inline pairs. Move them to
+  catalogues, module by module. Catalogues can be served as JSON.
+- The permission list is fixed in neko/iam/domain/model.d. Derive it from the
+  manifest, or at least compare both in a test.
+- tabler.io is loaded from a CDN. Serve it locally and remove the CDN from the
+  Content Security Policy.
+- Sessions are held in memory and end on restart.
+- Segregation of duties, the access check screen and optimistic locking for
+  users and roles are missing.
+
+Deviations that can remain:
+- Deny grants and relationships exceed section 5.1. Keep them, with deny
+  taking precedence. The access check and the conflict check must consider
+  them.
+- The user interface is a JavaScript application on a JSON API, not Diet with
+  htmx. The htmx rules in 2.5, 4 and 7.4 then apply in substance: discard late
+  answers, redraw everything after a language switch.
+- Permission names use the plural (sales.orders.read). Keep existing names.
+
+Specific to file storage in neko-erp:
+- The browser sends its token in the Authorization header. A normal download
+  link does not send it. Use a ticket: an authorized POST returns a random,
+  single-use ticket, valid for 60 seconds and bound to user, file and version.
+  The download route redeems it and checks the rights again. The token itself
+  MUST NOT appear in a URL.
+- With a bearer token in the header instead of a cookie, no CSRF token is
+  needed.
+- The next free migration number is 045. New tables need row level security
+  like the existing ones, and scripts/postgres-runtime-grants.sql must be
+  extended.
+- Permission names: files.folders.read, files.folders.manage, files.hold.manage
+  and files.settings.manage. Attachments use the rights of their object.
+- As with other modules, support PostgreSQL only and show the function as
+  unavailable with SQLite.
