@@ -75,7 +75,7 @@ final class PostgresDeliveries : DeliveryStore {
  Delivery create(AccessFilter read,AccessFilter orderRead,AccessFilter write,Delivery d,string correlation){
   validateDelivery(d.orderId,d.lines);if(write.tenant!=read.tenant||!write.actor.length||!correlation.length)throw new DeliveryForbidden;
   db.transaction({auto p=parent(read,orderRead,d.orderId,true);if(!write.allows(Resource(write.tenant,p[0],d.orderId)))throw new DeliveryForbidden;if(p[1]!="released")throw new DeliveryConflict;
-   auto available=quantities(write.tenant,d.orderId);foreach(l;d.lines){bool found;foreach(a;available)if(a.lineNo==l.lineNo){found=true;if(l.quantity>a.remaining)throw new DeliveryConflict;break;}if(!found)throw new InvalidDelivery;}
+   auto available=quantities(write.tenant,d.orderId);foreach(l;d.lines){auto position=l.typedLineNo;if(!position.isAssigned)throw new InvalidDelivery;bool found;foreach(a;available)if(a.typedLineNo==position){found=true;if(l.quantity>a.remaining)throw new DeliveryConflict;break;}if(!found)throw new InvalidDelivery;}
    d.shippingAddress=p[2];d.created=Clock.currTime.toUnixTime();d.number="DN-"~to!string(numbers.next(write.tenant,"sales_delivery"));
    db.scopedQuery(write.tenant,"INSERT INTO sales_deliveries(tenant,id,number,order_id,created,shipping_address) VALUES($1,$2,$3,$4,$5,$6)",[write.tenant,d.id,d.number,d.orderId,to!string(d.created),d.shippingAddress]);
    foreach(l;d.lines)db.scopedQuery(write.tenant,"INSERT INTO sales_delivery_lines(tenant,delivery_id,order_id,line_no,quantity) VALUES($1,$2,$3,$4,$5)",[write.tenant,d.id,d.orderId,to!string(l.lineNo),to!string(l.quantity)]);
