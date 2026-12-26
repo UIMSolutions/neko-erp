@@ -29,7 +29,7 @@ final class InventoryShipmentConsumer : EventHandler {
   foreach(l;lines){auto movement=randomUUID().toString();auto number="SM-"~to!string(numbers.next(tenant,"inventory_movement"));
    db.scopedQuery(tenant,"INSERT INTO inventory_movements(tenant,id,number,warehouse_id,location_id,product,product_name,unit,quantity,reason,created,delivery_id,delivery_line) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",[tenant,movement,number,l[1],l[2],l[3],l[4],l[5],l[6],"Sales delivery "~t[2],now,id,l[0]]);
    db.scopedQuery(tenant,"INSERT INTO audit_events(tenant,actor,action,phase,outcome,correlation,ts) VALUES($1,$2,$3,$4,$5,$6,$7)",[tenant,t[0],"inventory.movement.posted","business","committed",t[1],now]);
-   writer.append(IntegrationEvent(randomUUID().toString(),tenant,"inventory.movement.posted.v1",JSONValue(["id":movement,"number":number,"deliveryId":id]).toString()));
+   writer.append(IntegrationEvent.fromUuid(randomUUID(),tenant,"inventory.movement.posted.v1",JSONValue(["id":movement,"number":number,"deliveryId":id]).toString()));
   }
  }
 }
