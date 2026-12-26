@@ -4,14 +4,18 @@ import uim.foundation.core.datatypes.identifiers.typed : StringId, LongId;
 
 alias DeliveryId = StringId!"Delivery";
 alias DeliveryLineNumber = LongId!"DeliveryLineNumber";
+/// Positions are 1–20 in this document domain; Foundation numeric IDs can represent zero.
+DeliveryLineNumber deliveryLineNumber(long lineNo) { return lineNo>=1 && lineNo<=20 ? DeliveryLineNumber.fromValue(lineNo) : DeliveryLineNumber.init; }
 class InvalidDelivery : Exception { this(){super("invalid_delivery");} }
 class DeliveryForbidden : Exception { this(){super("forbidden");} }
 class DeliveryConflict : Exception { this(){super("delivery_conflict");} }
 struct DeliveryLine {
  long lineNo, quantity;
- @property DeliveryLineNumber typedLineNo() const { return lineNo>=1 && lineNo<=20 ? DeliveryLineNumber.fromValue(lineNo) : DeliveryLineNumber.init; }
+ @property DeliveryLineNumber typedLineNo() const { return deliveryLineNumber(lineNo); }
 }
-struct RemainingLine { long lineNo, ordered, remaining; string name, unit; }
+struct RemainingLine { long lineNo, ordered, remaining; string name, unit;
+ @property DeliveryLineNumber typedLineNo() const { return deliveryLineNumber(lineNo); }
+}
 struct Delivery { string id, number, orderId, shippingAddress; long created; DeliveryLine[] lines; string status="draft"; long revision=1; string reason;
  @property DeliveryId typedId() const { return id.length ? DeliveryId.fromValue(id) : DeliveryId.init; }
 }
@@ -31,4 +35,8 @@ unittest {
  assert(!DeliveryLine(0,1).typedLineNo.isAssigned);
  assert(!DeliveryLine(21,1).typedLineNo.isAssigned);
  assert(DeliveryLine(20,1).typedLineNo.value==20);
+ RemainingLine remaining; remaining.lineNo=20;
+ assert(remaining.typedLineNo == DeliveryLine(20,1).typedLineNo);
+ remaining.lineNo=0; assert(!remaining.typedLineNo.isAssigned);
+ remaining.lineNo=21; assert(!remaining.typedLineNo.isAssigned);
 }

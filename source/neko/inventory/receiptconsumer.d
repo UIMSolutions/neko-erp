@@ -1,5 +1,7 @@
 module neko.inventory.receiptconsumer;
 import neko.persistence.adapters.postgres;
+import neko.inventory.model : ReceiptMovementId, receiptMovementIdentity;
+import std.algorithm : canFind;
 import neko.events.application.ports;
 import neko.events.domain.model;
 import neko.events.adapters.postgres : PostgresEvents;
@@ -26,8 +28,11 @@ final class InventoryReceiptConsumer : EventHandler {
   enforce(lockRows.length==1,"receipt_location_missing");
   auto lines=db.scopedQuery(tenant,"SELECT r.line_no,r.quantity,o.product,o.product_name,o.unit FROM purchase_receipt_lines r JOIN purchase_order_lines o ON o.tenant=r.tenant AND o.order_id=r.order_id AND o.line_no=r.line_no WHERE r.tenant=$1 AND r.receipt_id=$2 ORDER BY r.line_no",[tenant,id]);
   enforce(lines.length>0,"receipt_lines_missing");
+  // Validate persisted document positions against the tenant-scoped domain key before any posting or replay.
+  ReceiptMovementId[] keys;
+  foreach(l;lines){auto key=receiptMovementIdentity(tenant,id,to!long(l[0]));enforce(key.isAssigned&&!keys.canFind(key),"receipt_invalid_line_identity");keys~=key;}
   auto prior=db.scopedQuery(tenant,"SELECT receipt_line,quantity,product,product_name,unit FROM inventory_movements WHERE tenant=$1 AND receipt_id=$2 ORDER BY receipt_line",[tenant,id]);
-  if(prior.length){enforce(prior==lines,"receipt_ledger_mismatch");return;}
+  if(prior.length){enforce(prior==lines,"receipt_ledger_mismatch");foreach(i,l;prior)enforce(receiptMovementIdentity(tenant,id,to!long(l[0]))==keys[i],"receipt_ledger_mismatch");return;}
   auto numbers=new PostgresNumberRange(db);auto writer=new PostgresEvents(db,null);
   auto now=to!string(Clock.currTime.toUnixTime());
   foreach(l;lines){auto movement=randomUUID().toString();auto number="SM-"~to!string(numbers.next(tenant,"inventory_movement"));

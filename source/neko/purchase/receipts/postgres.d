@@ -50,7 +50,7 @@ final class PostgresReceipts : GoodsReceiptStore {
  GoodsReceipt create(AccessFilter read,AccessFilter orderRead,AccessFilter write,GoodsReceipt d,string correlation){
   validateGoodsReceipt(d.orderId,d.lines);if(write.tenant!=read.tenant||write.actor!=read.actor||!write.actor.length||!correlation.length)throw new GoodsReceiptForbidden;
   db.transaction({auto p=parent(read,orderRead,d.orderId,true);if(!write.allows(Resource(write.tenant,p[0],d.orderId)))throw new GoodsReceiptForbidden;if(p[1]!="released")throw new GoodsReceiptConflict;
-   auto available=quantities(write.tenant,d.orderId);foreach(l;d.lines){bool found;foreach(a;available)if(a.lineNo==l.lineNo){found=true;if(l.quantity>a.remaining)throw new GoodsReceiptConflict;break;}if(!found)throw new InvalidGoodsReceipt;}
+   auto available=quantities(write.tenant,d.orderId);foreach(l;d.lines){auto position=l.typedLineNo;if(!position.isAssigned)throw new InvalidGoodsReceipt;bool found;foreach(a;available)if(a.typedLineNo==position){found=true;if(l.quantity>a.remaining)throw new GoodsReceiptConflict;break;}if(!found)throw new InvalidGoodsReceipt;}
    d.created=Clock.currTime.toUnixTime();d.number="GR-"~to!string(numbers.next(write.tenant,"purchase_receipt"));
    db.scopedQuery(write.tenant,"INSERT INTO purchase_receipts(tenant,id,number,order_id,created) VALUES($1,$2,$3,$4,$5)",[write.tenant,d.id,d.number,d.orderId,to!string(d.created)]);
    foreach(l;d.lines)db.scopedQuery(write.tenant,"INSERT INTO purchase_receipt_lines(tenant,receipt_id,order_id,line_no,quantity) VALUES($1,$2,$3,$4,$5)",[write.tenant,d.id,d.orderId,to!string(l.lineNo),to!string(l.quantity)]);
