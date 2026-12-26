@@ -1,4 +1,5 @@
 module neko.sales.application.service;
+import neko.money.domain.model : isSupportedCurrency;
 import neko.sales.domain.model;
 import neko.pim.domain.model : ProductId;
 import neko.crm.domain.customer : CustomerId;
@@ -27,7 +28,7 @@ final class OrderService {
  }
  SalesOrder create(string token,string customer,string currency,OrderRequestLine[] requested,string correlation,string taxCode="",long discountBps=0,DocumentAddresses addresses=DocumentAddresses.init){
   auto f=checked(token,"sales.orders.create");
-  if(!["EUR","USD","GBP","CHF"].canFind(currency)||!requested.length||requested.length>20)throw new InvalidOrder;
+  if(!isSupportedCurrency(currency)||!requested.length||requested.length>20)throw new InvalidOrder;
   addresses.validate(); SalesOrder o;o.addresses=addresses;o.id=ids.next();o.currency=currency;o.created=Clock.currTime.toUnixTime();
   auto requestedPartner=customer.length ? CustomerId.fromValue(customer) : CustomerId.init;
   foreach(c;customers.list(token))if(c.typedId==requestedPartner){if(c.status!="active"||!["customer","both"].canFind(c.role))throw new InvalidOrder;o.customer=c.id;o.customerName=c.name;o.customerVersion=c.revision;o.organization=c.organization;break;}

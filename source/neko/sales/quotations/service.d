@@ -1,4 +1,5 @@
 module neko.sales.quotations.service;
+import neko.money.domain.model : isSupportedCurrency;
 import neko.sales.domain.model;
 import neko.sales.quotations.ports;
 import neko.authorization.application.ports;
@@ -24,7 +25,7 @@ final class QuotationService {
  SalesOrder[] list(string token){return store.list(checked(token,"sales.quotations.read"));}
  SalesOrder create(string token,string customer,string currency,OrderRequestLine[] requested,long validUntil,string correlation,string taxCode="",long discountBps=0,DocumentAddresses addresses=DocumentAddresses.init){
   auto f=checked(token,"sales.quotations.create");
-  if(!["EUR","USD","GBP","CHF"].canFind(currency)||!requested.length||requested.length>20)throw new InvalidOrder;
+  if(!isSupportedCurrency(currency)||!requested.length||requested.length>20)throw new InvalidOrder;
   addresses.validate(); SalesOrder o;o.addresses=addresses;o.id=ids.next();o.currency=currency;o.created=Clock.currTime.toUnixTime();
   if(validUntil<=o.created || validUntil-o.created>366L*86400)throw new InvalidOrder; o.validUntil=validUntil;
   foreach(c;customers.list(token))if(c.id==customer){if(c.status!="active"||!["customer","both"].canFind(c.role))throw new InvalidOrder;o.customer=c.id;o.customerName=c.name;o.customerVersion=c.revision;o.organization=c.organization;break;}

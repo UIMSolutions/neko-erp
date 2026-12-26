@@ -1,4 +1,16 @@
 module neko.money.domain.model;
+
+import std.algorithm : canFind;
+
+/// Current ERP operational currency policy. Keep exact case and membership
+/// consistent across sales, purchasing, pricing, forecasts and draft billing.
+bool isSupportedCurrency(string currency) {
+    return ["EUR", "USD", "GBP", "CHF"].canFind(currency);
+}
+unittest {
+    foreach (code; ["EUR", "USD", "GBP", "CHF"]) assert(isSupportedCurrency(code));
+    foreach (code; ["", "eur", " EUR", "JPY", "EU", "EUR\0"]) assert(!isSupportedCurrency(code));
+}
 class InvalidCalculation : Exception { this(){super("invalid_calculation");} }
 struct Calculation { long subtotal, discount, net, tax, gross; }
 // Nonnegative minor units, basis points, round half up per line.

@@ -1,4 +1,5 @@
 module neko.purchase.application.service;
+import neko.money.domain.model : isSupportedCurrency;
 import neko.purchase.domain.model;
 import neko.pim.domain.model : ProductId;
 import neko.crm.domain.customer : CustomerId;
@@ -43,7 +44,7 @@ final class PurchaseService {
  }
  PurchaseOrder create(string token,string supplier,string currency,PurchaseRequestLine[] requested,string correlation,string requisitionId="",AccessFilter read=AccessFilter.init,AccessFilter convert=AccessFilter.init,long revision=0){
   auto f=checked(token,"purchase.orders.create");
-  if(!["EUR","USD","GBP","CHF"].canFind(currency)||!requested.length||requested.length>20)throw new InvalidPurchase;
+  if(!isSupportedCurrency(currency)||!requested.length||requested.length>20)throw new InvalidPurchase;
   PurchaseOrder o;o.id=ids.next();o.currency=currency;o.created=Clock.currTime.toUnixTime();
   auto requestedPartner=supplier.length ? CustomerId.fromValue(supplier) : CustomerId.init;
   foreach(c;customers.list(token))if(c.typedId==requestedPartner){if(c.status!="active"||!["supplier","both"].canFind(c.role))throw new InvalidPurchase;o.supplier=c.id;o.supplierName=c.name;o.supplierVersion=c.revision;o.organization=c.organization;break;}
