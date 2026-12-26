@@ -2,8 +2,8 @@ module app;
 
 import neko.pim.domain.model : Product, ProductId, MaterialNumber;
 import neko.crm.domain.customer : Customer, CustomerId;
-import neko.events.domain.model : IntegrationEvent;
-import uim.foundation.core.datatypes.identifiers.typed : LongId, UuidId, TypedIdentifier;
+import neko.events.domain.model : IntegrationEvent, EventUuid;
+import uim.foundation.core.datatypes.identifiers.typed : LongId, TypedIdentifier;
 import uim.core.datatypes.jsons.convert : toJson, fromIdentifierJson;
 
 void main() {
@@ -27,9 +27,10 @@ void main() {
 
     IntegrationEvent event;
     event.id = "12345678-1234-1234-1234-123456789abc";
-    alias EventId = UuidId!"IntegrationEvent";
-    auto eventId = EventId.parse(event.id);
-    assert(fromIdentifierJson!EventId(toJson(eventId)) == eventId);
+    auto eventId = event.uuidId;
+    assert(fromIdentifierJson!EventUuid(toJson(eventId)) == eventId);
+    assert(event.typedId.value == event.id);
+    assert(IntegrationEvent("000123", "tenant-a", "legacy.v1", "{}").typedId.value == "000123");
     // Not every existing event ID is contractually a UUID; no persistence migration here.
 
     // Numeric table keys are a separate optional representation, not the ERP revision field.

@@ -14,3 +14,18 @@ final class EventBus : EventHandler {
         foreach(handler; *list) handler.handle(event);
     }
 }
+
+unittest {
+    final class Capture : EventHandler {
+        IntegrationEvent[] received;
+        void handle(IntegrationEvent event) { received ~= event; }
+    }
+    auto capture = new Capture;
+    auto bus = new EventBus;
+    bus.subscribe("inventory.test.v1", capture);
+    bus.handle(IntegrationEvent("000123", "tenant-a", "inventory.test.v1", "{}"));
+    bus.handle(IntegrationEvent("12345678-1234-1234-1234-123456789ABC", "tenant-b", "inventory.test.v1", "{}"));
+    assert(capture.received[0].id == "000123");
+    assert(capture.received[1].id == "12345678-1234-1234-1234-123456789ABC");
+    assert(capture.received[1].tenant == "tenant-b");
+}
