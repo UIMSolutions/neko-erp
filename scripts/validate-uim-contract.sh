@@ -14,12 +14,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/source" "$work/dub-home"
 export DUB_HOME="$work/dub-home"
-if [[ -n "${FRAMEWORK_CANDIDATE_DIR:-}" ]]; then
-    # Candidate mode is explicit; use only the immutable public checkout tree.
-    : "${FOUNDATION_SHA:?Foundation candidate SHA is required}"
+# Verify Foundation independently whenever an immutable registry revision is supplied.
+if [[ -n "${FOUNDATION_SHA:-}" ]]; then
     [[ "$FOUNDATION_SHA" =~ ^[0-9a-f]{40}$ ]]
-    export FOUNDATION_SHA FRAMEWORK_CANDIDATE_DIR
-    test "$(git -C "$FRAMEWORK_CANDIDATE_DIR" rev-parse HEAD)" = "$FRAMEWORK_SHA"
+    export FOUNDATION_SHA
     ref="refs/tags/v$FOUNDATION_VERSION"
     refs=$(git ls-remote https://github.com/UIMSolutions/uim-foundation.git "$ref" "$ref^{}")
     actual=$(printf '%s\n' "$refs" | awk -v ref="$ref" '$2 == ref {raw=$1} $2 == ref "^{}" {peeled=$1} END {print (peeled ? peeled : raw)}')
@@ -32,6 +30,12 @@ versions = json.loads(Path(sys.argv[1]).read_text())["versions"]
 release = [p for p in versions if p["version"] == os.environ["FOUNDATION_VERSION"]]
 assert len(release) == 1 and release[0]["commitID"] == os.environ["FOUNDATION_SHA"]
 PY
+fi
+if [[ -n "${FRAMEWORK_CANDIDATE_DIR:-}" ]]; then
+    # Candidate mode is explicit; use only the immutable public checkout tree.
+    : "${FOUNDATION_SHA:?Foundation candidate SHA is required}"
+    export FRAMEWORK_CANDIDATE_DIR
+    test "$(git -C "$FRAMEWORK_CANDIDATE_DIR" rev-parse HEAD)" = "$FRAMEWORK_SHA"
     mkdir "$work/framework"
     git -C "$FRAMEWORK_CANDIDATE_DIR" archive "$FRAMEWORK_SHA" | tar -xf - -C "$work/framework"
     python3 - "$work/framework/core/dub.sdl" <<'PY'
