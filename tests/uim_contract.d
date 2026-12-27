@@ -3,6 +3,9 @@ module app;
 import neko.pim.domain.model : Product, ProductId, MaterialNumber;
 import neko.crm.domain.customer : Customer, CustomerId;
 import neko.events.domain.model : IntegrationEvent, EventUuid;
+import neko.inventory.model : ReservationId, ReceiptMovementId, reservationIdentity, receiptMovementIdentity;
+import neko.sales.deliveries.model : DeliveryLine, DeliveryLineNumber;
+import neko.purchase.receipts.model : GoodsReceiptLine, ReceiptLineNumber;
 import uim.foundation.core.datatypes.identifiers.typed : LongId, TypedIdentifier;
 import uim.core.datatypes.jsons.convert : toJson, fromIdentifierJson;
 
@@ -38,6 +41,23 @@ void main() {
     auto zero = TableId.fromValue(0);
     assert(zero.isAssigned && !TableId.init.isAssigned);
     assert(fromIdentifierJson!TableId(toJson(zero)) == zero);
+
+    // Real Inventory positions and composite IDs, not synthetic UUID conversions.
+    auto deliveryLine = DeliveryLine(20, 1).typedLineNo;
+    auto receiptLine = GoodsReceiptLine(20, 1).typedLineNo;
+    assert(fromIdentifierJson!DeliveryLineNumber(toJson(deliveryLine)) == deliveryLine);
+    assert(fromIdentifierJson!ReceiptLineNumber(toJson(receiptLine)) == receiptLine);
+    static assert(!is(DeliveryLineNumber == ReceiptLineNumber));
+    static assert(!is(ReservationId == ReceiptMovementId));
+    auto reservation = reservationIdentity("tenant-a", "000123", 20);
+    assert(reservation.isAssigned && reservation.value.lineNo == 20);
+    assert(reservation != reservationIdentity("tenant-b", "000123", 20));
+    assert(reservation != reservationIdentity("tenant-a", "123", 20));
+    assert(!reservationIdentity("tenant-a", "000123", 0).isAssigned);
+    auto receipt = receiptMovementIdentity("tenant-a", "000123", 20);
+    assert(receipt.isAssigned && receipt.value.receiptId == "000123");
+    assert(receipt != receiptMovementIdentity("tenant-a", "000123", 19));
+    assert(!receiptMovementIdentity("tenant-a", "000123", 21).isAssigned);
 
     // Tenant-local IDs must remain distinguishable without concatenation/collision.
     struct TenantProductKey {

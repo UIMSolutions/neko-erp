@@ -3,8 +3,8 @@ import std.string : strip;
 import std.algorithm : canFind;
 import uim.foundation.core.datatypes.identifiers.typed : StringId, LongId, TypedIdentifier;
 import neko.pim.domain.model : ProductId;
-import neko.sales.deliveries.model : DeliveryId, DeliveryLineNumber;
-import neko.purchase.receipts.model : ReceiptId, ReceiptLineNumber;
+import neko.sales.deliveries.model : DeliveryId, DeliveryLineNumber, deliveryLineNumber;
+import neko.purchase.receipts.model : ReceiptId, ReceiptLineNumber, receiptLineNumber;
 
 alias WarehouseId = StringId!"Warehouse";
 alias LocationId = StringId!"Location";
@@ -17,11 +17,11 @@ alias ReservationId = TypedIdentifier!("InventoryReservation", ReservationKey);
 alias ReceiptMovementId = TypedIdentifier!("InventoryReceiptMovement", ReceiptMovementKey);
 
 ReservationId reservationIdentity(string tenant, string deliveryId, long lineNo) {
- if(!tenant.length || !deliveryId.length || deliveryId.length>64 || deliveryId.canFind('\0') || lineNo<1 || lineNo>20) return ReservationId.init;
+ if(!tenant.length || !deliveryId.length || deliveryId.length>64 || deliveryId.canFind('\0') || !deliveryLineNumber(lineNo).isAssigned) return ReservationId.init;
  return ReservationId.fromValue(ReservationKey(tenant,deliveryId,lineNo));
 }
 ReceiptMovementId receiptMovementIdentity(string tenant, string receiptId, long lineNo) {
- if(!tenant.length || !receiptId.length || receiptId.length>64 || receiptId.canFind('\0') || lineNo<1 || lineNo>20) return ReceiptMovementId.init;
+ if(!tenant.length || !receiptId.length || receiptId.length>64 || receiptId.canFind('\0') || !receiptLineNumber(lineNo).isAssigned) return ReceiptMovementId.init;
  return ReceiptMovementId.fromValue(ReceiptMovementKey(tenant,receiptId,lineNo));
 }
 class InventoryForbidden : Exception { this(){super("forbidden");} }
@@ -46,8 +46,8 @@ struct StockMovement { string id,number,warehouseId,locationId,product,productNa
  @property ProductId typedProductId() const { return product.length ? ProductId.fromValue(product) : ProductId.init; }
  @property ReceiptId typedReceiptId() const { return receiptId.length ? ReceiptId.fromValue(receiptId) : ReceiptId.init; }
  @property DeliveryId typedDeliveryId() const { return deliveryId.length ? DeliveryId.fromValue(deliveryId) : DeliveryId.init; }
- @property ReceiptLineNumber typedReceiptLine() const { return receiptLine>=1 && receiptLine<=20 ? ReceiptLineNumber.fromValue(receiptLine) : ReceiptLineNumber.init; }
- @property DeliveryLineNumber typedDeliveryLine() const { return deliveryLine>=1 && deliveryLine<=20 ? DeliveryLineNumber.fromValue(deliveryLine) : DeliveryLineNumber.init; }
+ @property ReceiptLineNumber typedReceiptLine() const { return receiptLineNumber(receiptLine); }
+ @property DeliveryLineNumber typedDeliveryLine() const { return deliveryLineNumber(deliveryLine); }
  ReceiptMovementId typedReceiptKey(string tenant) const { return receiptMovementIdentity(tenant,receiptId,receiptLine); }
  ReservationId typedReservationKey(string tenant) const { return reservationIdentity(tenant,deliveryId,deliveryLine); }
 }
@@ -67,7 +67,7 @@ unittest { LedgerQuery q; q.warehouse="w";q.location="l";assert(validLedgerQuery
  * Product and quantity must be derived from the persisted sales line by the adapter.
  */
 struct ReservationTarget { long lineNo; string warehouseId,locationId;
- @property DeliveryLineNumber typedLineNo() const { return lineNo>=1 && lineNo<=20 ? DeliveryLineNumber.fromValue(lineNo) : DeliveryLineNumber.init; }
+ @property DeliveryLineNumber typedLineNo() const { return deliveryLineNumber(lineNo); }
  ReservationId typedKey(string tenant,string deliveryId) const { return reservationIdentity(tenant,deliveryId,lineNo); }
 }
 enum ReservationState { active, released, consumed }

@@ -4,14 +4,18 @@ import uim.foundation.core.datatypes.identifiers.typed : StringId, LongId;
 
 alias ReceiptId = StringId!"Receipt";
 alias ReceiptLineNumber = LongId!"ReceiptLineNumber";
+/// Positions are 1–20 in this document domain; Foundation numeric IDs can represent zero.
+ReceiptLineNumber receiptLineNumber(long lineNo) { return lineNo>=1 && lineNo<=20 ? ReceiptLineNumber.fromValue(lineNo) : ReceiptLineNumber.init; }
 class InvalidGoodsReceipt : Exception { this(){super("invalid_receipt");} }
 class GoodsReceiptForbidden : Exception { this(){super("forbidden");} }
 class GoodsReceiptConflict : Exception { this(){super("receipt_conflict");} }
 struct GoodsReceiptLine {
  long lineNo, quantity;
- @property ReceiptLineNumber typedLineNo() const { return lineNo>=1 && lineNo<=20 ? ReceiptLineNumber.fromValue(lineNo) : ReceiptLineNumber.init; }
+ @property ReceiptLineNumber typedLineNo() const { return receiptLineNumber(lineNo); }
 }
-struct RemainingLine { long lineNo, ordered, remaining; string name, unit; long received; }
+struct RemainingLine { long lineNo, ordered, remaining; string name, unit; long received;
+ @property ReceiptLineNumber typedLineNo() const { return receiptLineNumber(lineNo); }
+}
 struct GoodsReceipt { string id, number, orderId; long created; GoodsReceiptLine[] lines; string status="draft"; long revision=1; string reason; string inventoryStatus="not_linked";
  @property ReceiptId typedId() const { return id.length ? ReceiptId.fromValue(id) : ReceiptId.init; }
 }
@@ -31,4 +35,8 @@ unittest {
  assert(!GoodsReceiptLine(0,1).typedLineNo.isAssigned);
  assert(!GoodsReceiptLine(21,1).typedLineNo.isAssigned);
  assert(GoodsReceiptLine(20,1).typedLineNo.value==20);
+ RemainingLine remaining; remaining.lineNo=20;
+ assert(remaining.typedLineNo == GoodsReceiptLine(20,1).typedLineNo);
+ remaining.lineNo=0; assert(!remaining.typedLineNo.isAssigned);
+ remaining.lineNo=21; assert(!remaining.typedLineNo.isAssigned);
 }

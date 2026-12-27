@@ -24,7 +24,7 @@ assert len(release) == 1, "Exact Framework registry version not indexed"
 assert release[0]["commitID"] == os.environ["FRAMEWORK_SHA"], "Framework registry commit mismatch"
 PY
 # Copy only the actual dependency-free domain modules under test.
-for module in neko/pim/domain/model.d neko/crm/domain/customer.d neko/events/domain/model.d; do
+for module in neko/pim/domain/model.d neko/crm/domain/customer.d neko/events/domain/model.d neko/inventory/model.d neko/sales/deliveries/model.d neko/purchase/receipts/model.d; do
     mkdir -p "$work/source/$(dirname "$module")"
     cp "source/$module" "$work/source/$module"
 done
