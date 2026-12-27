@@ -2,10 +2,10 @@ import json, pathlib
 root=pathlib.Path(__file__).resolve().parents[1]
 dependencies = json.loads((root/'dub.json').read_text())['dependencies']
 assert dependencies['vibe-d'] == '0.10.7'
-assert dependencies['uim-foundation:core'] == '0.2.0'
+assert dependencies['uim-foundation:core'] == '0.3.0'
 assert not any(name.split(':')[0] == 'uim-framework' for name in dependencies)
 versions = json.loads((root/'dub.selections.json').read_text())['versions']
-assert versions['uim-foundation'] == '0.2.0'
+assert versions['uim-foundation'] == '0.3.0'
 assert versions['vibe-d'] == '0.10.7'
 seen=set(); pages=set()
 for m in json.loads((root/'web/modules.json').read_text()):

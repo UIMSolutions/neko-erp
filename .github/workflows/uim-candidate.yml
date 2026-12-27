@@ -134,7 +134,7 @@ jobs:
     env:
       FOUNDATION_VERSION: '0.3.0'
       FOUNDATION_SHA: 'a79cbcc7009a457fb67e054993523a1e94131712'
-      FRAMEWORK_VERSION: '26.12.4-rc.1'
+      FRAMEWORK_VERSION: '26.12.4'
       FRAMEWORK_SHA: 'b9941ccdbc53b3a679e8b7bcae5fc868e1ff702b'
     steps:
       - name: Checkout private ERP
@@ -145,7 +145,7 @@ jobs:
         uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
         with:
           compiler: ldc-latest
-      - name: Run existing private identifier contract with published Framework RC and stable Foundation
+      - name: Run existing private identifier contract with published stable Framework and Foundation
         run: bash scripts/validate-uim-contract.sh
       - name: Native dependencies
         run: sudo apt-get update && sudo apt-get install -y libssl-dev libsqlite3-dev libsodium-dev libpq-dev
