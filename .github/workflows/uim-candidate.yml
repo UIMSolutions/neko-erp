@@ -127,70 +127,34 @@ jobs:
       - name: Check published registry revision and run ERP domain contract
         run: bash scripts/validate-uim-contract.sh
 
-  erp-foundation-030-rc:
-    name: Private ERP compatibility with Foundation 0.3.0 RC
+  erp-foundation-030-stable:
+    name: Private ERP compatibility with Foundation 0.3.0 stable
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      FOUNDATION_VERSION: '0.3.0-rc.1'
+      FOUNDATION_VERSION: '0.3.0'
       FOUNDATION_SHA: 'a79cbcc7009a457fb67e054993523a1e94131712'
-      FRAMEWORK_SHA: '526d8a14c40c860feb2da32db0d12e5b6d89408e'
+      FRAMEWORK_VERSION: '26.12.4'
+      FRAMEWORK_SHA: 'b9941ccdbc53b3a679e8b7bcae5fc868e1ff702b'
     steps:
       - name: Checkout private ERP
         uses: actions/checkout@v4
         with:
-          path: erp
-          persist-credentials: false
-      - name: Checkout exact public Framework candidate
-        uses: actions/checkout@v4
-        with:
-          repository: UIMSolutions/uim-framework
-          ref: '526d8a14c40c860feb2da32db0d12e5b6d89408e'
-          path: framework
           persist-credentials: false
       - name: Set up LDC
         uses: dlang-community/setup-dlang@4c99aa991ce7d19dd3064de0a4f2f6b2f152e2d7
         with:
           compiler: ldc-latest
-      - name: Run existing private identifier contract with the RC
-        working-directory: erp
-        shell: bash
-        run: |
-          set -eu
-          FRAMEWORK_CANDIDATE_DIR="$GITHUB_WORKSPACE/framework" bash scripts/validate-uim-contract.sh
+      - name: Run existing private identifier contract with published stable Framework and Foundation
+        run: bash scripts/validate-uim-contract.sh
       - name: Native dependencies
         run: sudo apt-get update && sudo apt-get install -y libssl-dev libsqlite3-dev libsodium-dev libpq-dev
-      - name: Compile and test ERP against Foundation RC only
-        working-directory: erp
+      - name: Compile and test committed ERP dependency graph in an isolated cache
         shell: bash
         run: |
           set -eu
-          export DUB_HOME=$(mktemp -d "$RUNNER_TEMP/erp-rc-dub.XXXXXX")
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          manifest = Path("dub.json")
-          data = json.loads(manifest.read_text())
-          assert data["dependencies"]["uim-foundation:core"] == "0.2.0"
-          data["dependencies"]["uim-foundation:core"] = "==" + os.environ["FOUNDATION_VERSION"]
-          manifest.write_text(json.dumps(data, indent=2) + "\n")
-          lock = Path("dub.selections.json")
-          data = json.loads(lock.read_text())
-          assert data["versions"]["uim-foundation"] == "0.2.0"
-          data["versions"]["uim-foundation"] = os.environ["FOUNDATION_VERSION"]
-          lock.write_text(json.dumps(data, indent=2) + "\n")
-          PY
-          dub describe --compiler="$DC" > "$RUNNER_TEMP/erp-rc-graph.json"
-          python3 - "$RUNNER_TEMP/erp-rc-graph.json" <<'PY'
-          import json, os, sys
-          from pathlib import Path
-          packages = json.loads(Path(sys.argv[1]).read_text())["packages"]
-          versions = [p["version"] for p in packages if p["name"] == "vibe-d"]
-          assert versions == ["0.10.7"], versions
-          foundation = sorted((p["name"], p["version"]) for p in packages if p["name"].split(":")[0] == "uim-foundation")
-          expected = [(name, os.environ["FOUNDATION_VERSION"]) for name in ("uim-foundation:core", "uim-foundation:strings")]
-          assert foundation == expected, foundation
-          assert not any(p["name"].split(":")[0] == "uim-framework" for p in packages)
-          PY
+          export DUB_HOME=$(mktemp -d "$RUNNER_TEMP/erp-stable-dub.XXXXXX")
+          dub describe --compiler="$DC" > "$RUNNER_TEMP/erp-stable-graph.json"
+          python3 scripts/verify-resolved-dependencies.py < "$RUNNER_TEMP/erp-stable-graph.json"
           dub build --compiler="$DC"
           dub test --compiler="$DC"
