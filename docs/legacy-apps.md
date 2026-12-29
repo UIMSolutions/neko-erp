@@ -4,6 +4,7 @@ Each link opens the normal Neko ERP login. The server accepts an optional final 
 
 | Link | Destination | Scope |
 | --- | --- | --- |
+| /apps/automotive | Fleet | [Vehicle records and organization assignments](fleet.md) |
 | /apps/marketing | Events | CRM event management and customer registration |
 | /apps/pim | Products | New product information management shortcut |
 | /apps/inventories | Stock | Inventory balances |
@@ -14,6 +15,6 @@ Each link opens the normal Neko ERP login. The server accepts an optional final 
 | /apps/hcm | Help | User administration is separate from HR |
 | /apps/timesheet | Help | No time-entry workspace |
 
-Help lists the functions available to the signed-in user. Inventory, purchasing and sales require PostgreSQL for their backing services. The links reuse existing APIs and access checks. The seven historical mounts had placeholder views. The PIM template had no specific route, so the new shortcut uses the existing products page and its `pim.products.read` permission. The marketing page uses [CRM events](marketing.md) from schema 046. No legacy records are imported.
+Help lists the functions available to the signed-in user. Inventory, purchasing and sales require PostgreSQL for their backing services. The links reuse existing APIs and access checks. Several historical mounts had placeholder views. The PIM template had no specific route, so the new shortcut uses the existing products page and its `pim.products.read` permission. The marketing page uses [CRM events](marketing.md) from schema 046. No legacy records are imported.
 
-Run `bash scripts/validate-portable.sh` for navigation tests. The disposable integration suite runs `tests/erp_entry_links.py` against all 18 paths and compares their login HTML and browser protections to the root page.
+Run `bash scripts/validate-portable.sh` for navigation tests. The disposable integration suite runs `tests/erp_entry_links.py` against all 20 paths and compares their login HTML and browser protections to the root page.

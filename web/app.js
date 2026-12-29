@@ -46,9 +46,9 @@ function showNotices(){
 }
 setInterval(()=>{if(!document.hidden&&polling)refreshNotices()},15000);
 // Business workspaces: presentation metadata only; authorization remains server-side.
-const workspaceGroups = [{"id": "work", "de": "Mein Arbeitsplatz", "en": "My workspace", "pages": ["dashboard", "inbox", "preferences", "help"]}, {"id": "master", "de": "Stammdaten", "en": "Master data", "pages": ["customers", "partnerDetails", "partnerRelations", "partnerFinance", "products", "categories", "units", "variants", "suppliers", "prices", "exchange"]}, {"id": "sales", "de": "Vertrieb · Order-to-Cash", "en": "Sales · Order-to-Cash", "pages": ["quotations", "salesOrders", "deliveries", "salesCalculation", "salesReport", "marketing"]}, {"id": "purchase", "de": "Einkauf · Procure-to-Pay", "en": "Procurement · Procure-to-Pay", "pages": ["requisitions", "rfqs", "supplierQuotes", "purchaseOrders", "goodsReceipts", "purchaseReport"]}, {"id": "inventory", "de": "Lager & Logistik", "en": "Inventory & logistics", "pages": ["warehouses", "stock"]}, {"id": "configuration", "de": "Fachliche Konfiguration", "en": "Business configuration", "pages": ["taxRates", "customFields"]}, {"id": "admin", "de": "Administration & Sicherheit", "en": "Administration & security", "pages": ["tenants", "organizations", "users", "roles", "grants", "permissions", "relationships", "audit", "modules"]}];
+const workspaceGroups = [{"id": "work", "de": "Mein Arbeitsplatz", "en": "My workspace", "pages": ["dashboard", "inbox", "preferences", "help"]}, {"id": "master", "de": "Stammdaten", "en": "Master data", "pages": ["customers", "partnerDetails", "partnerRelations", "partnerFinance", "products", "categories", "units", "variants", "suppliers", "prices", "exchange"]}, {"id": "sales", "de": "Vertrieb · Order-to-Cash", "en": "Sales · Order-to-Cash", "pages": ["quotations", "salesOrders", "deliveries", "salesCalculation", "salesReport", "marketing"]}, {"id": "purchase", "de": "Einkauf · Procure-to-Pay", "en": "Procurement · Procure-to-Pay", "pages": ["requisitions", "rfqs", "supplierQuotes", "purchaseOrders", "goodsReceipts", "purchaseReport"]}, {"id": "inventory", "de": "Lager & Logistik", "en": "Inventory & logistics", "pages": ["warehouses", "stock", "fleet"]}, {"id": "configuration", "de": "Fachliche Konfiguration", "en": "Business configuration", "pages": ["taxRates", "customFields"]}, {"id": "admin", "de": "Administration & Sicherheit", "en": "Administration & security", "pages": ["tenants", "organizations", "users", "roles", "grants", "permissions", "relationships", "audit", "modules"]}];
 const workspaceGuidance = {"marketing":{"de":"Veranstaltungen anlegen und aktive Kunden derselben Organisation anmelden.","en":"Create events and register active customers from the same organization."},"dashboard": {"de": "Nutze die Übersicht als Einstieg. Öffne einen Arbeitsbereich links; der Posteingang enthält Meldungen.", "en": "Use the dashboard as your starting point. Open a workspace on the left; the inbox contains notifications."}, "customers": {"de": "Geschäftspartner mit passender Organisation und Kunden- oder Lieferantenrolle anlegen. Danach Adressen, Kontakte und Rollen pflegen.", "en": "Create a business partner in the appropriate organization with a customer or supplier role. Then maintain addresses, contacts and roles."}, "products": {"de": "Artikelart, Organisation und Mengeneinheit festlegen. Danach Preise und gegebenenfalls Bezugsquellen pflegen.", "en": "Set product type, organization and unit of measure. Then maintain prices and supplier products as needed."}, "quotations": {"de": "Kunden und Artikel wählen, Mengen und Preise erfassen, Gültigkeit prüfen. Freigabe und Folgebelege gemäß verfügbarer Aktionen verwenden.", "en": "Choose customer and products, enter quantities and prices, check validity. Use release and follow-on documents where available."}, "salesOrders": {"de": "Auftrag mit Kunde und Positionen anlegen, Preise und Lieferadresse prüfen, freigeben. Anschließend Lieferbeleg erfassen.", "en": "Create an order with customer and lines, verify prices and shipping address, release. Then create a delivery record."}, "deliveries": {"de": "Freigegebenen Auftrag wählen, Liefermengen erfassen, Lager und Lagerplatz wählen, reservieren und freigeben. Versand bestätigen und Bestandsjournal prüfen. Manuelle Freigabe ohne Reservierung erzeugt keine automatische Lagerbuchung.", "en": "Select a released order, enter delivery quantities, select warehouse and location, reserve and release. Confirm shipment and check the ledger. Manual release without reservation does not create an automatic stock posting."}, "requisitions": {"de": "Bedarf erfassen und einreichen. Eine andere berechtigte Person genehmigt. Genehmigten Bedarf in Bestellung überführen oder Lieferantenanfragen erfassen.", "en": "Record and submit demand. Another authorized person approves it. Convert approved demand into a purchase order or create requests for quotation."}, "rfqs": {"de": "Genehmigten Bedarf und Lieferanten auswählen. Anfragen erfassen; die Anwendung versendet sie nicht automatisch.", "en": "Select approved demand and suppliers. Record requests; the application does not send them automatically."}, "supplierQuotes": {"de": "Angebote mit vollständigen Mengen und Preisen erfassen, vergleichbare Währungen beachten. Zuschlag erzeugt eine Bestellung.", "en": "Record quotations with complete quantities and prices, compare compatible currencies. Award creates a purchase order."}, "purchaseOrders": {"de": "Lieferant und Artikel mit Bezugsquellen und Preisen prüfen. Bestellung anlegen und freigeben. Wareneingang als Folgebeleg erfassen.", "en": "Check supplier, products, supplier products and prices. Create and release the order. Record the goods receipt as a follow-on document."}, "goodsReceipts": {"de": "Freigegebene Bestellung und offene Mengen prüfen. Ziellagerplatz wählen, Eingang bestätigen. Automatische Buchung im Bestandsjournal kontrollieren; bei ausstehender Buchung Outbox durch Administration prüfen lassen.", "en": "Check released order and remaining quantities. Select destination location and confirm receipt. Check automatic posting in the ledger; ask administration to inspect the outbox if pending."}, "warehouses": {"de": "Lager der Organisation anlegen, hierarchische Lagerplätze pflegen. Für Buchungen einen aktiven Lagerplatz verwenden, keine reine Zone.", "en": "Create warehouse for the organization and maintain hierarchical locations. Use an active posting location, not a pure zone."}, "stock": {"de": "Lager und Lagerplatz auswählen. Verfügbar = physischer Bestand minus aktive Reservierungen. Journal nach Artikel und Zeitraum filtern; nur gebuchte Bewegungen ändern den physischen Bestand.", "en": "Select warehouse and location. Available = on hand minus active reservations. Filter ledger by product and period; only posted movements change physical stock."}, "modules": {"de": "Aktive Module und Ereignisverarbeitung prüfen. Fehlgeschlagene Ereignisse erst nach Ursachenprüfung erneut versuchen.", "en": "Review enabled modules and event processing. Retry failed events only after investigating the cause."}, "grants": {"de": "Benutzer, Rolle, Gültigkeit und Ressourcenbereich prüfen. Rechte nach Minimalprinzip vergeben.", "en": "Check user, role, validity and resource scope. Grant least privilege."}, "audit": {"de": "Ereignisse nach Akteur, Aktion, Ergebnis und Korrelations-ID nachvollziehen. Auditdaten dienen der Diagnose, nicht der Änderung von Belegen.", "en": "Review actor, action, outcome and correlation ID. Audit data supports diagnosis, not document changes."}, "help": {"de": "Suche nach Begriffen oder öffne eine Kategorie. Die Hilfe zeigt nur sichtbare Arbeitsbereiche.", "en": "Search for terms or expand a category. Help only shows visible workspaces."}};
-const workspaceRelated = {"customers": ["partnerDetails", "partnerRelations", "partnerFinance", "salesOrders", "purchaseOrders"], "products": ["categories", "units", "prices", "suppliers"], "quotations": ["salesOrders"], "salesOrders": ["customers", "quotations", "deliveries"], "deliveries": ["salesOrders", "warehouses", "stock"], "requisitions": ["rfqs", "purchaseOrders"], "rfqs": ["supplierQuotes"], "supplierQuotes": ["purchaseOrders"], "purchaseOrders": ["goodsReceipts", "suppliers"], "goodsReceipts": ["purchaseOrders", "warehouses", "stock"], "stock": ["warehouses", "goodsReceipts", "deliveries"], "grants": ["users", "roles", "permissions"], "modules": ["audit"]};
+const workspaceRelated = {"customers": ["partnerDetails", "partnerRelations", "partnerFinance", "salesOrders", "purchaseOrders"], "products": ["categories", "units", "prices", "suppliers"], "quotations": ["salesOrders"], "salesOrders": ["customers", "quotations", "deliveries"], "deliveries": ["salesOrders", "warehouses", "stock", "fleet"], "requisitions": ["rfqs", "purchaseOrders"], "rfqs": ["supplierQuotes"], "supplierQuotes": ["purchaseOrders"], "purchaseOrders": ["goodsReceipts", "suppliers"], "goodsReceipts": ["purchaseOrders", "warehouses", "stock", "fleet"], "stock": ["warehouses", "goodsReceipts", "deliveries"], "grants": ["users", "roles", "permissions"], "modules": ["audit"]};
 function groupedPages(source, allowed){
  const visible=new Set(source.filter(([p,perm])=>!perm||allowed(perm)).map(([p])=>p));
  const result=workspaceGroups.map(g=>({...g,pages:g.pages.filter(p=>visible.delete(p))})).filter(g=>g.pages.length);
@@ -57,9 +57,9 @@ function groupedPages(source, allowed){
 }
 // Only select pages returned for this tenant and allowed by current permissions.
 function entryPage(path,groups){
- const match=/^\/apps\/(marketing|pim|inventories|scm|commerce|retail|operations|hcm|timesheet)\/?$/.exec(path);
+ const match=/^\/apps\/(automotive|marketing|pim|inventories|scm|commerce|retail|operations|hcm|timesheet)\/?$/.exec(path);
  if(!match)return 'dashboard';
- const target={marketing:'marketing',pim:'products',inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders'}[match[1]]||'help';
+ const target={automotive:'fleet',marketing:'marketing',pim:'products',inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders'}[match[1]]||'help';
  return groups.some(group=>group.pages.includes(target))?target:'dashboard';
 }
 function visibleGroups(){return groupedPages(pages,can);}
@@ -243,6 +243,119 @@ async function showAttachments(ownerType,obj,run){
 }
 function addAttachmentButton(section,ownerType,obj,run){const b=document.createElement('button');b.type='button';b.className='btn mt-2';b.textContent=t('attachments');b.onclick=()=>showAttachments(ownerType,obj,run);section.append(b);}
 Object.assign(workspaceGuidance,{customers:{de:'Geschäftspartner nach Nummer, Name oder Organisation suchen und nach Status filtern. Bearbeiten öffnet den Datensatz; Organisation und Nummer bleiben fest. Aktiv → inaktiv → archiviert. Archivierte Datensätze zuerst inaktiv setzen, dann bearbeiten. Versionskonflikte durch Neuladen und Prüfen lösen. Kein physisches Löschen.',en:'Search partners by number, name or organization and filter by status. Edit opens the record; organization and number stay fixed. Active → inactive → archived. Restore archived records to inactive before editing. Reload and review version conflicts. No physical deletion.'},products:{de:'Artikel suchen, Status filtern und direkt bearbeiten. Artikelnummer, Organisation und Mengeneinheit bleiben fest. Aktiv → inaktiv → archiviert; archivierte Artikel zuerst inaktiv setzen. Prüfe offene Belege und Lagerbestände vor Statuswechsel. Kein physisches Löschen.',en:'Search products, filter status and edit directly. Number, organization and unit remain fixed. Active → inactive → archived; restore archived products to inactive first. Review open documents and stock before status changes. No physical deletion.'}});
+async function mountFleet(run){
+ const root=$('fleetPanel'),tr=(de,en)=>lang==='de'?de:en;
+ let data;
+ try{data=await api('fleet/vehicles');}
+ catch(e){if(run!==renderId)return;if(e.message==='postgres_required'){root.textContent=t('postgresOnly');return;}throw e;}
+ if(run!==renderId)return;
+ const owners=data.owners||[],scopes=data.assignmentScopes||[],targets=scopes.filter(Boolean);
+ const vehicles=data.items||[],org=id=>id||'—';
+ const today=new Date(),date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+ let selected=vehicles[0]?.id,seq=0;
+ function message(err){
+  if(err.message==='vehicle_unavailable')return tr('Zeitraum inzwischen belegt. Bitte erneut prüfen.','Dates already booked. Check again.');
+  if(err.message==='duplicate_fleet_number')return tr('Fahrzeugnummer bereits vergeben.','Fleet number already in use.');
+  if(err.message==='invalid_fleet_input')return tr('Bitte Nummer und Zeitraum prüfen.','Check number and date range.');
+  return err.message;
+ }
+ async function save(button,action){
+  if(run!==renderId||button.disabled||!button.isConnected)return;
+  button.disabled=true;
+  $('error').hidden=true;
+  try{await action();}
+  catch(e){if(run===renderId)error(new Error(message(e)));}
+  finally{button.disabled=false;}
+ }
+ function draw(){
+  ++seq;
+  root.innerHTML='<div class="row g-3"><div class="col-lg-5" id="fleetMaster"></div><div class="col-lg-7" id="fleetSchedule"></div></div>';
+  const master=$('fleetMaster'),schedule=$('fleetSchedule');
+  if(owners.length){
+   master.innerHTML=`<form class="card card-body" id="vehicleCreate">
+    <h3>${tr('Neues Fahrzeug','New vehicle')}</h3>
+    <label for="fleetNumber">${tr('Fahrzeugnummer','Fleet number')}</label>
+    <input required class="form-control mb-2" name="number" id="fleetNumber" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}">
+    <label for="fleetModel">${tr('Modell','Model')}</label>
+    <input required class="form-control mb-2" name="model" id="fleetModel" maxlength="120">
+    <label for="fleetPlate">${tr('Kennzeichen (optional)','Plate (optional)')}</label>
+    <input class="form-control mb-2" name="plate" id="fleetPlate" maxlength="32">
+    <label for="fleetOwner">${tr('Verantwortliche Organisation','Owning organization')}</label>
+    <select class="form-select mb-3" name="organization" id="fleetOwner">${options(owners.map(id=>[id,org(id)]))}</select>
+    <button class="btn btn-primary">${tr('Anlegen','Create')}</button></form>`;
+   $('vehicleCreate').onsubmit=e=>{
+    e.preventDefault();
+    const f=e.currentTarget;
+    save(f.querySelector('button'),async()=>{
+     const created=await api('fleet/vehicles',Object.fromEntries(new FormData(f)));
+     if(run!==renderId)return;
+     vehicles.push(created);selected=created.id;draw();
+    });
+   };
+  }
+  if(!vehicles.length){schedule.textContent=tr('Noch keine Fahrzeuge sichtbar.','No vehicles visible.');return;}
+  schedule.innerHTML=`<form class="card card-body mb-3" id="fleetCheck">
+   <h3>${tr('Verfügbarkeit','Availability')}</h3>
+   <label for="fleetVehicle">${tr('Fahrzeug','Vehicle')}</label>
+   <select class="form-select mb-3" id="fleetVehicle" name="vehicle">${options(vehicles.map(v=>[v.id,[v.number,v.model,v.plate,org(v.organization)].filter(Boolean).join(' · ')]))}</select>
+   <div class="row mb-3"><div class="col"><label for="fleetStart">${tr('Von','From')}</label>
+   <input type="date" class="form-control" id="fleetStart" required name="starts" value="${date}"></div>
+   <div class="col"><label for="fleetEnd">${tr('Bis einschließlich','Through')}</label>
+   <input type="date" class="form-control" id="fleetEnd" required name="ends" value="${date}"></div></div>
+   <button class="btn btn-outline-primary">${tr('Prüfen','Check')}</button></form>
+   <div id="fleetResult" aria-live="polite"></div>`;
+  $('fleetVehicle').value=selected;
+  const check=$('fleetCheck'),result=$('fleetResult');
+  check.oninput=()=>{++seq;result.replaceChildren();$('fleetEnd').min=$('fleetStart').value;};
+  check.onsubmit=e=>{e.preventDefault();refresh();};
+  async function refresh(){
+   const stamp=++seq, query=new URLSearchParams(new FormData(check)), current=()=>run===renderId&&seq===stamp;
+   result.replaceChildren();
+   const vehicle=vehicles.find(v=>v.id===query.get('vehicle'));
+   const editable=scopes.includes(vehicle.organization);
+   try{
+    const response=await api('fleet/assignments?'+query);
+    if(!current())return;
+    if(response.available){
+     result.innerHTML='<p class="alert alert-success">'+tr('Frei','Available')+'</p>';
+     if(!editable)return;
+     if(!targets.length){result.append(tr('Keine Zielorganisation verfügbar.','No destination organization available.'));return;}
+     result.insertAdjacentHTML('beforeend',`<label for="fleetTarget">${tr('Zielorganisation','Destination organization')}</label>
+      <select class="form-select mb-2" id="fleetTarget">${options(targets.map(id=>[id,id]))}</select>
+      <button class="btn btn-primary" id="fleetAssign">${tr('Zuordnen','Assign')}</button>`);
+     $('fleetAssign').onclick=e=>save(e.currentTarget,async()=>{
+      try{await api('fleet/assignments',{...Object.fromEntries(query),destination:$('fleetTarget').value});}
+      finally{if(current())await refresh();}
+     });
+    }else{
+     result.innerHTML='<p class="alert alert-warning">'+tr('Belegt','Booked')+'</p>';
+     for(const a of response.items){
+      const row=document.createElement('div');
+      row.className='card card-body mb-2';
+      row.textContent=a.starts+' – '+a.ends+' · '+org(a.destination);
+      if(editable&&a.id&&targets.includes(a.destination)){
+       const button=document.createElement('button');
+       button.className='btn btn-outline-danger mt-2';
+       button.textContent=tr('Zuordnung stornieren','Cancel assignment');
+       button.onclick=()=>{
+        if(!confirm(tr('Gesamte Zuordnung stornieren?','Cancel the entire assignment?')))return;
+        save(button,async()=>{
+         try{await api('fleet/cancel',{vehicle:vehicle.id,id:a.id,destination:a.destination});}
+         finally{if(current())await refresh();}
+        });
+       };
+       row.append(button);
+      }
+      result.append(row);
+     }
+    }
+   }catch(e){if(current())error(new Error(message(e)));}
+  }
+  refresh();
+ }
+ draw();
+}
+
 async function mountMarketing(run){
  const root=$('marketingPanel'), tr=(de,en)=>lang==='de'?de:en;
  let data;
@@ -315,6 +428,7 @@ async function mountMarketing(run){
 }
 
 async function open(p){clearSalesPrint();let perm=pages.find(x=>x[0]===p)?.[1];if(perm&&!can(perm))return;let run=++renderId;page=p;nav();$('error').hidden=true;$('searchResults').hidden=true;let html='',submit=null,auditNext=0,inboxNext='',detailPartners=[];try{
+if(p==='fleet')html='<div id="fleetPanel"></div>';
 if(p==='marketing')html='<div id="marketingPanel"></div>';
 if(p==='preferences'){
  let pref=await api('preferences');
@@ -342,7 +456,7 @@ if(p==='grants'||p==='relationships'){
  submit=f=>api(p,{id:f.elements.namedItem('id').value,user:f.user.value,resource:f.resource.value,kind:f.kind.value,active:f.active.checked});
  }}
 if(p==='tenants'||p==='organizations'){let a=await api(p);html='<div id="iamObjectPanel"></div>';submit=null;detailPartners=a;}
-if(run!==renderId)return;$('content').innerHTML='<h2>'+esc(t(p))+'</h2>'+html;if(p==='marketing')await mountMarketing(run);if(p==='help')mountHelpWorkspace();if(p==='customers'||p==='products')await mountMasterObjects(p,run);if(run!==renderId)return;if(p==='users'||p==='roles'){await mountIamAccess(p,detailPartners,run);if(run!==renderId)return;}if(p==='tenants'||p==='organizations')mountIamObjects(p,detailPartners,run);if(p==='inbox'&&$('inboxLatest')){$('inboxLatest').onclick=()=>{inboxBefore='';open(p)};$('inboxOlder').onclick=()=>{if(inboxNext){inboxBefore=inboxNext;open(p)}};for(let b of $('content').querySelectorAll('[data-notice]'))b.onclick=async()=>{try{await api('notifications/read',{ids:[b.dataset.notice]});await refreshNotices();await open(p)}catch(e){error(e)}};}if(p==='audit'){$('auditLatest').onclick=()=>{auditBefore=0;inboxBefore='';open(p)};$('auditOlder').onclick=()=>{if(auditNext){auditBefore=auditNext;open(p)}};}if(p==='modules'&&$('toggleCrm')){$('toggleCrm').onclick=async()=>{try{await api('modules',{id:'crm',enabled:$('toggleCrm').dataset.enabled==='true'});await loadContributions();await open(p)}catch(e){error(e)}};$('dispatchEvent').onclick=async()=>{try{let r=await api('events/dispatch',{});notify(r.processed?'eventAttempted':'noEvents');await refreshNotices();await open(p)}catch(e){error(e)}};for(let b of $('content').querySelectorAll('[data-retry]'))b.onclick=async()=>{try{await api('events/retry',{id:b.dataset.retry});await open(p)}catch(e){error(e)}};}if(p==='partnerDetails')mountPartnerDetails(detailPartners,run);if(p==='categories')mountCategories(run);if(p==='units')mountUnits(run);if(p==='supplierQuotes')await mountSupplierQuotes(run);if(p==='rfqs')await mountRfqs(run);if(p==='requisitions')await mountRequisitions(run);if(p==='purchaseOrders')await mountPurchase(run);if(p==='warehouses')await mountWarehouses(run);if(p==='stock')await mountStock(run);if(p==='purchaseReport')await mountPurchaseReport(run);if(p==='salesReport')await mountSalesReport(run);if(p==='goodsReceipts')await mountReceipts(run);if(p==='deliveries')await mountDeliveries(run);if(p==='taxRates')await mountTaxes(run);if(p==='salesCalculation')mountCalculation(run);if(p==='salesOrders')await mountOrders(run);if(p==='quotations')await mountOrders(run,true);if(p==='prices')await mountPrices(run);if(p==='suppliers')await mountSuppliers(run);if(p==='variants')await mountVariants(run);if(p==='exchange')mountExchange(run);if(p==='customFields')mountCustomFields(detailPartners,run);if(p==='partnerFinance')mountPartnerFinance(detailPartners,run);if(p==='partnerRelations')mountPartnerRelations(detailPartners,run);if(submit?.init)submit.init($('editor'));if(submit)$('editor').onsubmit=async e=>{e.preventDefault();try{await submit(e.target);notify('saved');me=await api('me');await loadContributions();$('profile').textContent=me.tenant+' / '+me.user;await open(pages.find(x=>x[0]===p)?.[1]&&!can(pages.find(x=>x[0]===p)[1])?'dashboard':p)}catch(e){error(e)}};}catch(e){if(run===renderId)error(e)}}
+if(run!==renderId)return;$('content').innerHTML='<h2>'+esc(t(p))+'</h2>'+html;if(p==='fleet')await mountFleet(run);if(p==='marketing')await mountMarketing(run);if(p==='help')mountHelpWorkspace();if(p==='customers'||p==='products')await mountMasterObjects(p,run);if(run!==renderId)return;if(p==='users'||p==='roles'){await mountIamAccess(p,detailPartners,run);if(run!==renderId)return;}if(p==='tenants'||p==='organizations')mountIamObjects(p,detailPartners,run);if(p==='inbox'&&$('inboxLatest')){$('inboxLatest').onclick=()=>{inboxBefore='';open(p)};$('inboxOlder').onclick=()=>{if(inboxNext){inboxBefore=inboxNext;open(p)}};for(let b of $('content').querySelectorAll('[data-notice]'))b.onclick=async()=>{try{await api('notifications/read',{ids:[b.dataset.notice]});await refreshNotices();await open(p)}catch(e){error(e)}};}if(p==='audit'){$('auditLatest').onclick=()=>{auditBefore=0;inboxBefore='';open(p)};$('auditOlder').onclick=()=>{if(auditNext){auditBefore=auditNext;open(p)}};}if(p==='modules'&&$('toggleCrm')){$('toggleCrm').onclick=async()=>{try{await api('modules',{id:'crm',enabled:$('toggleCrm').dataset.enabled==='true'});await loadContributions();await open(p)}catch(e){error(e)}};$('dispatchEvent').onclick=async()=>{try{let r=await api('events/dispatch',{});notify(r.processed?'eventAttempted':'noEvents');await refreshNotices();await open(p)}catch(e){error(e)}};for(let b of $('content').querySelectorAll('[data-retry]'))b.onclick=async()=>{try{await api('events/retry',{id:b.dataset.retry});await open(p)}catch(e){error(e)}};}if(p==='partnerDetails')mountPartnerDetails(detailPartners,run);if(p==='categories')mountCategories(run);if(p==='units')mountUnits(run);if(p==='supplierQuotes')await mountSupplierQuotes(run);if(p==='rfqs')await mountRfqs(run);if(p==='requisitions')await mountRequisitions(run);if(p==='purchaseOrders')await mountPurchase(run);if(p==='warehouses')await mountWarehouses(run);if(p==='stock')await mountStock(run);if(p==='purchaseReport')await mountPurchaseReport(run);if(p==='salesReport')await mountSalesReport(run);if(p==='goodsReceipts')await mountReceipts(run);if(p==='deliveries')await mountDeliveries(run);if(p==='taxRates')await mountTaxes(run);if(p==='salesCalculation')mountCalculation(run);if(p==='salesOrders')await mountOrders(run);if(p==='quotations')await mountOrders(run,true);if(p==='prices')await mountPrices(run);if(p==='suppliers')await mountSuppliers(run);if(p==='variants')await mountVariants(run);if(p==='exchange')mountExchange(run);if(p==='customFields')mountCustomFields(detailPartners,run);if(p==='partnerFinance')mountPartnerFinance(detailPartners,run);if(p==='partnerRelations')mountPartnerRelations(detailPartners,run);if(submit?.init)submit.init($('editor'));if(submit)$('editor').onsubmit=async e=>{e.preventDefault();try{await submit(e.target);notify('saved');me=await api('me');await loadContributions();$('profile').textContent=me.tenant+' / '+me.user;await open(pages.find(x=>x[0]===p)?.[1]&&!can(pages.find(x=>x[0]===p)[1])?'dashboard':p)}catch(e){error(e)}};}catch(e){if(run===renderId)error(e)}}
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{token=(await api('login',{tenant:e.target.tenant.value,user:e.target.user.value,password:e.target.password.value})).token;me=await api('me');applyPreferences(await api('preferences'));await loadContributions();e.target.reset();$('login').hidden=true;$('workspace').hidden=false;$('profile').textContent=me.tenant+' / '+me.user;notify('signedIn');await refreshNotices();
  const start=entryPage(location.pathname,visibleGroups());
  if(location.pathname.startsWith('/apps/'))history.replaceState(null,'','/');

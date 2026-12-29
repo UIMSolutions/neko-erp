@@ -1,3 +1,6 @@
+import neko.fleet.service;
+import neko.fleet.postgres;
+import neko.fleet.http;
 import neko.files.model : RetentionYears;
 import neko.files.ports : MalwareScanner;
 import neko.files.service;
@@ -284,6 +287,9 @@ void main(string[] args) {
     MarketingService marketing;
     if (pg !is null) marketing = new MarketingService(new PostgresMarketing(pg), customers, new IdentityAuthorization(iam), moduleAccess);
     registerMarketing(router, iam, audit, marketing);
+    FleetService fleet;
+    if (pg !is null) fleet = new FleetService(new PostgresFleet(pg), new IdentityAuthorization(iam), moduleAccess);
+    registerFleet(router, iam, audit, fleet);
     RelationService relations;
     if(pg !is null) relations=new RelationService(new PostgresRelations(pg),customers,new IdentityAuthorization(iam));
     registerPartnerRelations(router,iam,audit,relations);

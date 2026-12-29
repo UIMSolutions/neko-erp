@@ -142,7 +142,7 @@ final class Postgres : UnitOfWork {
             query("SELECT pg_advisory_xact_lock(70408001)::text");
             query("CREATE TABLE IF NOT EXISTS neko_schema_migrations(version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
             auto versions=query("SELECT version FROM neko_schema_migrations ORDER BY version");
-            enforce(versions.length<=46,"unsupported_schema_version");
+            enforce(versions.length<=47,"unsupported_schema_version");
             foreach(i,row;versions) enforce(to!int(row[0])==i+1,"invalid_schema_history");
             if(versions.length<1) { script(readText("migrations/postgresql/001_initial.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(1)"); }
             if(versions.length<2) { script(readText("migrations/postgresql/002_outbox.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(2)"); }
@@ -190,11 +190,12 @@ final class Postgres : UnitOfWork {
             if(versions.length<44) { script(readText("migrations/postgresql/044_inventory_shipments.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(44)"); }
             if(versions.length<45) { script(readText("migrations/postgresql/045_files.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(45)"); }
             if(versions.length<46) { script(readText("migrations/postgresql/046_marketing.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(46)"); }
+            if(versions.length<47) { script(readText("migrations/postgresql/047_fleet.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(47)"); }
         });
     }
     void checkSchema() {
         auto v=query("SELECT version FROM neko_schema_migrations ORDER BY version");
-        enforce(v.length==46,"migration_required");
+        enforce(v.length==47,"migration_required");
         foreach(i,row;v) enforce(to!int(row[0])==i+1,"invalid_schema_history");
     }
 }

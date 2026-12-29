@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+module neko.fleet.http;
+
+import neko.fleet.service;
+import neko.audit.adapters.http : audited;
+import neko.audit.application.service : AuditService;
+import neko.iam.adapters.http : token, send;
+import neko.iam.application.service : IdentityService;
+import neko.platform.adapters.requestjson : requestJson;
+import std.json : JSONValue, JSONException;
+import vibe.vibe;
+
+private JSONValue dto(Vehicle v) {
+    return JSONValue(["id":v.id, "organization":v.organization, "number":v.number, "model":v.model, "plate":v.plate]);
+}
+
+private JSONValue dto(Assignment a) {
+    return JSONValue(["id":a.id, "destination":a.destination, "starts":a.starts, "ends":a.ends]);
+}
+
+void registerFleet(URLRouter router, IdentityService iam, AuditService audit, FleetService service) {
+    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel"]) {{
+        import std.string : split;
+        enum parts = route.split(" ");
+        audited(router, iam, audit, parts[0], "/api/v1/fleet/" ~ parts[1], (HTTPServerRequest req, HTTPServerResponse res) {
+            auto k = token(req);
+            if (!iam.principal(k).length) return send(res, JSONValue(["error":"unauthorized"]), 401);
+            if (service is null) return send(res, JSONValue(["error":"postgres_required"]), 409);
+            try {
+                static if (route == "GET vehicles") {
+                    JSONValue[] items;
+                    foreach (v; service.list(k)) items ~= dto(v);
+                    send(res, JSONValue(["items":JSONValue(items),
+                        "owners":JSONValue(service.organizations(k,false)),
+                        "assignmentScopes":JSONValue(service.organizations(k,true))]));
+                } else static if (route == "GET assignments") {
+                    JSONValue[] rows;
+                    foreach (a; service.schedule(k, req.query.get("vehicle",""), req.query.get("starts",""),
+                            req.query.get("ends",""))) rows ~= dto(a);
+                    send(res, JSONValue(["available":JSONValue(rows.length == 0), "items":JSONValue(rows)]));
+                } else {
+                    auto j = requestJson(req);
+                    static if (route == "POST vehicles") {
+                        auto v = Vehicle("", j["organization"].str, j["number"].str, j["model"].str,
+                            "plate" in j ? j["plate"].str : "");
+                        send(res, dto(service.create(k,v)), 201);
+                    } else static if (route == "POST assignments") {
+                        auto a = Assignment("", j["destination"].str, j["starts"].str, j["ends"].str);
+                        send(res, dto(service.assign(k,j["vehicle"].str,a)), 201);
+                    } else {
+                        service.cancel(k,j["vehicle"].str,j["id"].str,j["destination"].str);
+                        send(res, JSONValue(["status":"cancelled"]));
+                    }
+                }
+            } catch (JSONException) { send(res, JSONValue(["error":"invalid_request"]), 400); }
+              catch (FleetDenied) { send(res, JSONValue(["error":"forbidden"]), 403); }
+              catch (InvalidFleet) { send(res, JSONValue(["error":"invalid_fleet_input"]), 422); }
+              catch (FleetConflict e) { send(res, JSONValue(["error":e.msg]), 409); }
+        });
+    }}
+}

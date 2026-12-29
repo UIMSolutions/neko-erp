@@ -409,6 +409,22 @@
     "title": "Inventory Management"
   },
   {
+    "id": "fleet",
+    "title": "Fleet Management",
+    "version": "0.1.0",
+    "dependencies": ["core", "iam", "audit"],
+    "contributions": [
+      {
+        "page": "fleet",
+        "permission": "fleet.vehicles.read",
+        "de": "Fuhrpark",
+        "en": "Fleet",
+        "helpDe": "Fahrzeuge anlegen, freie Zeiträume prüfen und Organisationen zuordnen. Beide Grenztage zählen.",
+        "helpEn": "Create vehicles, check availability and assign to organizations. Both dates are inclusive."
+      }
+    ]
+  },
+  {
     "id": "files",
     "title": "Files",
     "version": "1.5.0-dev.5",
