@@ -38,6 +38,7 @@ timeout 180 python3 tests/security_http.py
 timeout 180 python3 tests/contributions.py
 timeout 180 python3 tests/notifications.py
 timeout 180 python3 tests/preferences.py
+timeout 60 python3 tests/erp_entry_links.py
 timeout 180 python3 tests/smoke.py
 timeout 180 python3 tests/partners.py
 timeout 180 python3 tests/products.py
