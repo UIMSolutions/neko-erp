@@ -13,7 +13,7 @@ const h=vm.runInContext('workspaceGuidance',ctx);for(const v of Object.values(h)
 console.log('workspace navigation: coverage, order, permissions, extension fallback and bilingual guidance passed');
 
 // An entry link can only select a page in the signed-in user's workspace.
-const entries={inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders',
+const entries={pim:'products',inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders',
                retail:'help',operations:'help',hcm:'help',timesheet:'help'};
 for(const [slug,target] of Object.entries(entries)){
   for(const suffix of ['', '/']){
@@ -25,6 +25,8 @@ for(const [slug,target] of Object.entries(entries)){
   }
 }
 assert.equal(ctx.entryPage('/apps/inventories',limited),'stock');
+assert.equal(ctx.entryPage('/apps/pim',limited),'dashboard');
+assert.equal(ctx.entryPage('/apps/pim/',ctx.groupedPages(pages,p=>p==='pim.products.read')),'products');
 assert.equal(ctx.entryPage('/apps/scm',limited),'dashboard');
 assert.equal(ctx.entryPage('/apps/commerce',limited),'dashboard');
 for(const path of ['/','/apps/users','/apps/constructor','/apps/hcm/edit','/apps/scm//','/apps/SCM']){

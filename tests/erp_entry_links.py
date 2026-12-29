@@ -12,7 +12,7 @@ def entry_shell(path):
         return response.read(), response.headers['Content-Security-Policy']
 
 root_shell = entry_shell('/')
-for slug in ('inventories', 'scm', 'commerce', 'retail', 'operations', 'hcm', 'timesheet'):
+for slug in ('pim', 'inventories', 'scm', 'commerce', 'retail', 'operations', 'hcm', 'timesheet'):
     for suffix in ('', '/'):
         assert entry_shell('/apps/' + slug + suffix) == root_shell
 print('ERP application links: all sign-in shells verified')

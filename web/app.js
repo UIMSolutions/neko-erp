@@ -57,9 +57,9 @@ function groupedPages(source, allowed){
 }
 // Only select pages returned for this tenant and allowed by current permissions.
 function entryPage(path,groups){
- const match=/^\/apps\/(inventories|scm|commerce|retail|operations|hcm|timesheet)\/?$/.exec(path);
+ const match=/^\/apps\/(pim|inventories|scm|commerce|retail|operations|hcm|timesheet)\/?$/.exec(path);
  if(!match)return 'dashboard';
- const target={inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders'}[match[1]]||'help';
+ const target={pim:'products',inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders'}[match[1]]||'help';
  return groups.some(group=>group.pages.includes(target))?target:'dashboard';
 }
 function visibleGroups(){return groupedPages(pages,can);}
