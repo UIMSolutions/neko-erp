@@ -240,7 +240,7 @@ final class IdentityService {
                                 if ([
                                         "crm.customers.read",
                                         "crm.customers.create",
-                                        "crm.customers.update",
+                                        "crm.customers.update", "crm.marketing.read", "crm.marketing.manage",
                                         "crm.addresses.read",
                                         "crm.addresses.manage",
                                         "crm.contacts.read", "crm.contacts.manage",
@@ -404,7 +404,7 @@ final class IdentityService {
                 }
                 if ([
                         "crm.customers.read", "crm.customers.create",
-                        "crm.customers.update", "crm.addresses.read",
+                        "crm.customers.update", "crm.marketing.read", "crm.marketing.manage", "crm.addresses.read",
                         "crm.addresses.manage", "crm.contacts.read",
                         "crm.contacts.manage", "crm.partnerroles.read",
                         "crm.partnerroles.manage", "crm.partnerlinks.read",

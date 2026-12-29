@@ -25,7 +25,7 @@ void registerHttp(URLRouter router, CustomerService service, ModuleRegistry regi
         res.writeBody(import("index.html"), "text/html; charset=utf-8");
     };
     router.get("/", shell);
-    foreach (slug; ["pim", "inventories", "scm", "commerce", "retail", "operations", "hcm", "timesheet"]) {
+    foreach (slug; ["marketing", "pim", "inventories", "scm", "commerce", "retail", "operations", "hcm", "timesheet"]) {
         router.get("/apps/" ~ slug, shell);
         router.get("/apps/" ~ slug ~ "/", shell);
     }
