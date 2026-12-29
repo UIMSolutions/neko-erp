@@ -1,6 +1,6 @@
 # Neko ERP v1.5 Dev4.5 – local setup and inventory overview (candidate)
 
-See [local Podman/Docker setup](docs/local-containers.md). Current schema: 046 ([CRM events](docs/marketing.md)), following 045 ([file storage](docs/files.md)). Native validation pending.
+See [local Podman/Docker setup](docs/local-containers.md). Current schema: 047 ([fleet management](docs/fleet.md)), following 046 ([CRM events](docs/marketing.md)).
 
 # Inventory Dev3 – Purchase Receipt Integration (candidate)
 

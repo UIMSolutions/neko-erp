@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: Apache-2.0
+module neko.fleet.service;
+
+import neko.authorization.application.ports : AuthorizationPort;
+import neko.authorization.domain.model : AccessFilter, Resource;
+import neko.platform.moduleaccess : ModuleAccess;
+import std.algorithm : canFind;
+import std.datetime.date : Date;
+import std.string : strip;
+import std.uuid : randomUUID;
+
+class InvalidFleet : Exception { this() { super("invalid_fleet_input"); } }
+class FleetDenied : Exception { this() { super("forbidden"); } }
+class FleetConflict : Exception { this(string reason) { super(reason); } }
+
+struct Vehicle {
+    string id, organization, number, model, plate;
+}
+struct Assignment {
+    string id, destination, starts, ends;
+}
+
+private void checkDates(string starts, string ends) {
+    if (starts > ends) throw new InvalidFleet;
+    foreach (value; [starts, ends]) {
+        if (value.length != 10) throw new InvalidFleet;
+        Date day;
+        try { day = Date.fromISOExtString(value); }
+        catch (Exception) { throw new InvalidFleet; }
+        if (day.year < 1 || day.toISOExtString() != value) throw new InvalidFleet;
+    }
+}
+
+private void validate(ref Vehicle v) {
+    import std.ascii : isAlphaNum, toUpper;
+    auto number = v.number.strip.dup;
+    foreach (ref char c; number) c = toUpper(c);
+    v.number = number.idup;
+    v.model = v.model.strip;
+    v.plate = v.plate.strip;
+    if (!v.number.length || v.number.length > 32 || !v.model.length || v.model.length > 120 ||
+        v.plate.length > 32 || v.model.canFind('\0') || v.plate.canFind('\0')) throw new InvalidFleet;
+    foreach (i, c; v.number)
+        if (!isAlphaNum(c) && !(i && (c == '-' || c == '.'))) throw new InvalidFleet;
+}
+
+interface FleetStore {
+    Vehicle[] vehicles(string tenant, string id);
+    bool create(string tenant, Vehicle v);
+    Assignment[] overlaps(string tenant, string vehicle, string starts, string ends);
+    bool reserve(string tenant, string vehicle, Assignment a);
+    bool cancel(string tenant, string vehicle, string id, string destination);
+}
+
+final class FleetService {
+    private FleetStore store;
+    private AuthorizationPort access;
+    private ModuleAccess modules;
+
+    this(FleetStore store, AuthorizationPort access, ModuleAccess modules) {
+        this.store = store;
+        this.access = access;
+        this.modules = modules;
+    }
+
+    private AccessFilter reader(string token) {
+        auto f = access.filter(token, "fleet.vehicles.read");
+        if (!f.granted || !f.tenant.length || !modules.enabled(f.tenant, "fleet")) throw new FleetDenied;
+        return f;
+    }
+
+    string[] organizations(string token, bool booking) {
+        auto f = reader(token);
+        auto write = access.filter(token, booking ? "fleet.assignments.manage" : "fleet.vehicles.manage");
+        string[] result;
+        foreach (org; f.organizations) {
+            auto r = Resource(f.tenant, org);
+            if (f.allows(r) && write.allows(r)) result ~= org;
+        }
+        return result;
+    }
+
+    Vehicle[] list(string token) {
+        auto f = reader(token);
+        Vehicle[] result;
+        foreach (v; store.vehicles(f.tenant, ""))
+            if (f.allows(Resource(f.tenant, v.organization))) result ~= v;
+        return result;
+    }
+
+    Vehicle create(string token, Vehicle v) {
+        auto f = reader(token);
+        auto r = Resource(f.tenant, v.organization);
+        if (!f.allows(r) || !access.filter(token, "fleet.vehicles.manage").allows(r)) throw new FleetDenied;
+        validate(v);
+        v.id = randomUUID().toString();
+        if (!store.create(f.tenant, v)) throw new FleetConflict("duplicate_fleet_number");
+        return v;
+    }
+
+    private Resource resolve(AccessFilter f, string vehicle) {
+        if (!vehicle.length || vehicle.canFind('\0')) throw new InvalidFleet;
+        foreach (v; store.vehicles(f.tenant, vehicle)) {
+            auto r = Resource(f.tenant, v.organization, v.id);
+            if (v.id == vehicle && f.allows(r)) return r;
+        }
+        throw new FleetDenied;
+    }
+
+    Assignment[] schedule(string token, string vehicle, string starts, string ends) {
+        auto f = reader(token);
+        auto r = resolve(f, vehicle);
+        checkDates(starts, ends);
+        auto result = store.overlaps(f.tenant, r.id, starts, ends);
+        foreach (ref a; result)
+            if (!f.allows(Resource(f.tenant, a.destination))) {
+                // A hidden destination still blocks the vehicle.
+                a.destination = "";
+                a.id = "";
+            }
+        return result;
+    }
+
+    private string authorize(string token, string vehicle, string destination) {
+        auto f = reader(token);
+        auto owner = resolve(f, vehicle);
+        auto target = Resource(f.tenant, destination);
+        auto write = access.filter(token, "fleet.assignments.manage");
+        if (!destination.length || !f.allows(target) || !write.allows(owner) || !write.allows(target))
+            throw new FleetDenied;
+        return f.tenant;
+    }
+
+    Assignment assign(string token, string vehicle, Assignment a) {
+        auto tenant = authorize(token, vehicle, a.destination);
+        checkDates(a.starts, a.ends);
+        a.id = randomUUID().toString();
+        if (!store.reserve(tenant, vehicle, a)) throw new FleetConflict("vehicle_unavailable");
+        return a;
+    }
+
+    void cancel(string token, string vehicle, string id, string destination) {
+        auto tenant = authorize(token, vehicle, destination);
+        if (!id.length || id.canFind('\0')) throw new InvalidFleet;
+        if (!store.cancel(tenant, vehicle, id, destination)) throw new FleetConflict("assignment_not_active");
+    }
+}
+
+unittest {
+    import std.exception : assertThrown;
+    checkDates("2028-02-29", "2028-02-29");
+    assertThrown!InvalidFleet(checkDates("2027-02-29", "2027-03-01"));
+    assertThrown!InvalidFleet(checkDates("2028-03-01", "2028-02-29"));
+    auto v = Vehicle("", "", " ab-123 ", " Van ", "");
+    validate(v);
+    assert(v.number == "AB-123" && v.model == "Van");
+    v.number = "-1";
+    assertThrown!InvalidFleet(validate(v));
+}

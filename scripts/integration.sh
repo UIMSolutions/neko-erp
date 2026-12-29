@@ -47,6 +47,7 @@ timeout 180 python3 tests/calculation.py
 timeout 180 python3 tests/exchange.py
 timeout 180 python3 tests/partner_details.py
 timeout 180 python3 tests/marketing_http.py
+timeout 180 python3 tests/fleet_http.py
 timeout 180 python3 tests/partner_relations.py
 timeout 180 python3 tests/partner_finance.py
 timeout 180 python3 tests/audit.py
