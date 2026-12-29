@@ -20,7 +20,15 @@ private JSONValue dto(Customer c) {
 }
 void registerHttp(URLRouter router, CustomerService service, ModuleRegistry registry, IdentityService iam, AuditService audit, ModuleAccess modules, EventDispatcher events) {
 
-    router.get("/", (HTTPServerRequest req, HTTPServerResponse res) { securityHeaders(res); res.writeBody(import("index.html"), "text/html; charset=utf-8"); });
+    auto shell = (HTTPServerRequest req, HTTPServerResponse res) {
+        securityHeaders(res);
+        res.writeBody(import("index.html"), "text/html; charset=utf-8");
+    };
+    router.get("/", shell);
+    foreach (slug; ["inventories", "scm", "commerce", "retail", "operations", "hcm", "timesheet"]) {
+        router.get("/apps/" ~ slug, shell);
+        router.get("/apps/" ~ slug ~ "/", shell);
+    }
     router.get("/assets/app.js", (HTTPServerRequest req, HTTPServerResponse res) { securityHeaders(res); res.writeBody(import("app.js"), "application/javascript; charset=utf-8"); });
     router.get("/health", (HTTPServerRequest req, HTTPServerResponse res) { securityHeaders(res); res.writeBody(`{"status":"ok"}`, "application/json"); });
     audited(router,iam,audit,"GET","/api/v1/modules", (HTTPServerRequest req, HTTPServerResponse res) {
