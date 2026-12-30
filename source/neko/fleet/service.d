@@ -45,6 +45,9 @@ private void validate(ref Vehicle v) {
 }
 
 interface FleetStore {
+    ServiceEntry[] entries(string tenant, string vehicle);
+    bool addEntry(string tenant, string vehicle, ServiceEntry entry);
+    bool finish(string tenant, string vehicle, string id, string outcome, string today);
     Vehicle[] vehicles(string tenant, string id);
     bool create(string tenant, Vehicle v);
     Assignment[] overlaps(string tenant, string vehicle, string starts, string ends);
@@ -53,6 +56,42 @@ interface FleetStore {
 }
 
 final class FleetService {
+    private string serviceScope(string key, string vehicle, out bool writable) {
+        auto f = reader(key);
+        auto resource = resolve(f, vehicle);
+        writable = access.filter(key, "fleet.service.manage").allows(resource);
+        return f.tenant;
+    }
+
+    ServiceEntry[] entries(string key, string vehicle, out bool writable) {
+        auto tenant = serviceScope(key, vehicle, writable);
+        return store.entries(tenant,vehicle);
+    }
+
+    ServiceEntry plan(string key, string vehicle, ServiceEntry entry) {
+        bool writable;
+        auto tenant = serviceScope(key, vehicle, writable);
+        if (!writable) throw new FleetDenied;
+        if (!["inspection","maintenance","warranty"].canFind(entry.kind)) throw new InvalidFleet;
+        entry.reference = entry.reference.strip;
+        if (!entry.reference.length || entry.reference.length > 120) throw new InvalidFleet;
+        foreach (c; entry.reference) if (c < 32 || c == 127) throw new InvalidFleet;
+        checkDates(entry.starts,entry.ends);
+        if (entry.kind != "warranty" && entry.starts != entry.ends) throw new InvalidFleet;
+        entry.id = randomUUID().toString();
+        if (!store.addEntry(tenant,vehicle,entry)) throw new FleetConflict("duplicate_entry");
+        return entry;
+    }
+
+    void finish(string key, string vehicle, string id, string outcome, string today) {
+        bool writable;
+        auto tenant = serviceScope(key, vehicle, writable);
+        if (!writable) throw new FleetDenied;
+        if (!id.length || id.canFind('\0') || !["passed","failed","done"].canFind(outcome))
+            throw new InvalidFleet;
+        if (!store.finish(tenant, vehicle, id, outcome, today)) throw new FleetConflict("entry_not_open");
+    }
+
     private FleetStore store;
     private AuthorizationPort access;
     private ModuleAccess modules;
@@ -156,4 +195,36 @@ unittest {
     assert(v.number == "AB-123" && v.model == "Van");
     v.number = "-1";
     assertThrown!InvalidFleet(validate(v));
+}
+
+struct ServiceEntry {
+    string id, kind, reference, starts, ends, outcome, completed;
+}
+
+string serviceStatus(ServiceEntry entry, Date today) {
+    import std.datetime : days;
+    if (entry.outcome.length) return entry.outcome;
+    auto end = Date.fromISOExtString(entry.ends);
+    if (entry.kind == "warranty") {
+        if (today < Date.fromISOExtString(entry.starts)) return "future";
+        if (today > end) return "expired";
+        return end <= today + 30.days ? "expiring" : "active";
+    }
+    if (today > end) return "overdue";
+    if (today == end) return "due";
+    return end <= today + 30.days ? "soon" : "planned";
+}
+
+unittest {
+    auto entry = ServiceEntry("", "warranty", "W", "2028-01-01", "2028-02-29");
+    assert(serviceStatus(entry,Date(2027,12,31)) == "future");
+    assert(serviceStatus(entry,Date(2028,1,29)) == "active");
+    assert(serviceStatus(entry,Date(2028,1,30)) == "expiring");
+    assert(serviceStatus(entry,Date(2028,2,29)) == "expiring");
+    assert(serviceStatus(entry,Date(2028,3,1)) == "expired");
+    entry.kind = "inspection";
+    assert(serviceStatus(entry,Date(2028,2,29)) == "due");
+    assert(serviceStatus(entry,Date(2028,3,1)) == "overdue");
+    entry.outcome = "failed";
+    assert(serviceStatus(entry,Date(2028,3,1)) == "failed");
 }

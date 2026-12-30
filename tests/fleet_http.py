@@ -10,6 +10,7 @@ call(vehicles, expected=401)
 admin = login('system')
 if not os.environ.get('NEKO_PG_DSN'):
     assert call(vehicles, token=admin, expected=409)['error'] == 'postgres_required'
+    call('fleet/service?vehicle=x', token=admin, expected=409)
     raise SystemExit
 
 a, b = ['fleet-' + uuid.uuid4().hex[:8] for _ in range(2)]
@@ -80,7 +81,48 @@ call(cancel, remove, x)
 call(cancel, remove, x, 409)
 assert check(x, data['starts'], data['ends'])['available']
 call(assignments, data, x, 201)
+service, finish = 'fleet/service', 'fleet/finish'
+query = service + '?vehicle=' + v['id']
+call(query, expected=401)
+call(query, token=y, expected=403)
+call(query, token=login(a,'outside'), expected=403)
+read_key = login(a,'reader')
+assert not call(query, token=read_key)['writable']
+call('roles', dict(id='mechanic', permissions=['fleet.vehicles.read','fleet.service.manage'], scope='own'), x)
+call('users', dict(id='mechanic',password=pw,roles=['mechanic'],organization='depot',active=True), x)
+mechanic = login(a,'mechanic')
+today = call(query,token=mechanic)['asOf']
+entry = dict(vehicle=v['id'], kind='inspection', reference='Annual', starts=today, ends=today)
+call(service,entry,read_key,403)
+call(service,entry,y,403)
+call(service,dict(entry,kind='unknown'),x,422)
+call(service,dict(entry,reference=' '),x,422)
+call(service,dict(entry,ends='9999-12-31'),x,422)
+inspection = call(service,entry,mechanic,201)
+assert inspection['status']=='due'
+call(service,dict(entry,reference=' Annual '),x,409)
+completion = dict(vehicle=v['id'],id=inspection['id'],outcome='failed')
+call(finish,completion,read_key,403)
+call(finish,completion,y,403)
+call(finish,dict(completion,outcome='done'),mechanic,409)
+second = call(vehicles,dict(body,number='VAN2'),x,201)
+call(finish,dict(completion,vehicle=second['id']),x,409)
+call(finish,completion,mechanic)
+call(finish,dict(completion,outcome='passed'),x,409)
+closed, = call(query,token=read_key)['items']
+assert closed['status']=='failed' and closed['completed']==today
+task = call(service,dict(entry,kind='maintenance',starts='2000-01-01',ends='2000-01-01'),mechanic,201)
+assert task['status']=='overdue'
+call(finish,dict(completion,id=task['id'],outcome='done'),mechanic)
+warranty = dict(entry,kind='warranty',starts='2000-01-01')
+call(service,dict(warranty,ends='1999-12-31'),x,422)
+w = call(service,warranty,x,201)
+assert w['status']=='expiring'
+call(finish,dict(completion,id=w['id'],outcome='done'),x,409)
+assert {item['status'] for item in call(query,token=x)['items']} == {'failed','done','expiring'}
+assert not call(service+'?vehicle='+second['id'],token=x)['items']
 call('modules', {'id':'fleet','enabled':False}, x)
+call(query, token=x, expected=403)
 call(vehicles, token=x, expected=403)
 call(assignments, data, x, 403)
 print('Fleet permissions, isolation, inclusive dates, concurrent reservations and cancellation passed')

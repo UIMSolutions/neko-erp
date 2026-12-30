@@ -9,6 +9,12 @@ import neko.iam.application.service : IdentityService;
 import neko.platform.adapters.requestjson : requestJson;
 import std.json : JSONValue, JSONException;
 import vibe.vibe;
+import std.datetime : Date, Clock, UTC;
+
+private JSONValue dto(ServiceEntry e, Date today) {
+    return JSONValue(["id":e.id,"kind":e.kind,"reference":e.reference,"starts":e.starts,"ends":e.ends,
+        "outcome":e.outcome,"completed":e.completed,"status":serviceStatus(e,today)]);
+}
 
 private JSONValue dto(Vehicle v) {
     return JSONValue(["id":v.id, "organization":v.organization, "number":v.number, "model":v.model, "plate":v.plate]);
@@ -19,7 +25,7 @@ private JSONValue dto(Assignment a) {
 }
 
 void registerFleet(URLRouter router, IdentityService iam, AuditService audit, FleetService service) {
-    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel"]) {{
+    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish"]) {{
         import std.string : split;
         enum parts = route.split(" ");
         audited(router, iam, audit, parts[0], "/api/v1/fleet/" ~ parts[1], (HTTPServerRequest req, HTTPServerResponse res) {
@@ -27,7 +33,27 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
             if (!iam.principal(k).length) return send(res, JSONValue(["error":"unauthorized"]), 401);
             if (service is null) return send(res, JSONValue(["error":"postgres_required"]), 409);
             try {
-                static if (route == "GET vehicles") {
+                static if (route == "GET service" || route == "POST service" || route == "POST finish") {
+                    auto today = cast(Date) Clock.currTime(UTC());
+                    res.headers["Cache-Control"] = "no-store";
+                    static if (route == "GET service") {
+                        bool writable;
+                        JSONValue[] items;
+                        foreach (entry; service.entries(k,req.query.get("vehicle",""),writable))
+                            items ~= dto(entry,today);
+                        send(res, JSONValue(["items":JSONValue(items),"writable":JSONValue(writable),
+                            "asOf":JSONValue(today.toISOExtString())]));
+                    } else {
+                        auto j = requestJson(req);
+                        static if (route == "POST service") {
+                            auto entry = ServiceEntry("",j["kind"].str,j["reference"].str,j["starts"].str,j["ends"].str);
+                            send(res, dto(service.plan(k,j["vehicle"].str,entry),today),201);
+                        } else {
+                            service.finish(k,j["vehicle"].str,j["id"].str,j["outcome"].str,today.toISOExtString());
+                            send(res, JSONValue(["status":"completed"]));
+                        }
+                    }
+                } else static if (route == "GET vehicles") {
                     JSONValue[] items;
                     foreach (v; service.list(k)) items ~= dto(v);
                     send(res, JSONValue(["items":JSONValue(items),
