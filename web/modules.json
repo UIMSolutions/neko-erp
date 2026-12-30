@@ -409,6 +409,19 @@
     "title": "Inventory Management"
   },
   {
+    "id": "education",
+    "title": "Qualifications",
+    "version": "0.1.0",
+    "dependencies": ["core", "iam", "audit"],
+    "contributions": [{
+      "page": "education",
+      "permission": "education.records.read",
+      "de": "Qualifikationen", "en": "Qualifications",
+      "helpDe": "Nachweise erfassen und in den nächsten 30 Tagen ablaufende Nachweise prüfen.",
+      "helpEn": "Record certificates and check those expiring within 30 days."
+    }]
+  },
+  {
     "id": "fleet",
     "title": "Fleet Management",
     "version": "0.1.0",
