@@ -12,8 +12,21 @@ import vibe.vibe;
 import std.datetime : Date, Clock, UTC;
 
 private JSONValue dto(ServiceEntry e, Date today) {
-    return JSONValue(["id":e.id,"kind":e.kind,"reference":e.reference,"starts":e.starts,"ends":e.ends,
-        "outcome":e.outcome,"completed":e.completed,"status":serviceStatus(e,today)]);
+    auto obj = JSONValue(["id":e.id,"kind":e.kind,"reference":e.reference,"starts":e.starts,"ends":e.ends,
+        "outcome":e.outcome,"completed":e.completed,"status":serviceStatus(e,today),
+        "unit":e.unit,"interval":e.interval,"limit":e.limit]);
+    obj["checklist"] = JSONValue(e.checklist);
+    obj["results"] = JSONValue(e.results);
+    return obj;
+}
+
+private string[] labels(JSONValue j, string field) {
+    string[] values;
+    if (field in j) foreach (v; j[field].array) {
+        if (values.length == 12) throw new InvalidFleet;
+        values ~= v.str;
+    }
+    return values;
 }
 
 private JSONValue dto(Vehicle v) {
@@ -25,7 +38,7 @@ private JSONValue dto(Assignment a) {
 }
 
 void registerFleet(URLRouter router, IdentityService iam, AuditService audit, FleetService service) {
-    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish"]) {{
+    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter"]) {{
         import std.string : split;
         enum parts = route.split(" ");
         audited(router, iam, audit, parts[0], "/api/v1/fleet/" ~ parts[1], (HTTPServerRequest req, HTTPServerResponse res) {
@@ -33,23 +46,33 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
             if (!iam.principal(k).length) return send(res, JSONValue(["error":"unauthorized"]), 401);
             if (service is null) return send(res, JSONValue(["error":"postgres_required"]), 409);
             try {
-                static if (route == "GET service" || route == "POST service" || route == "POST finish") {
+                static if (route == "GET service" || route == "POST service" || route == "POST finish" || route == "POST meter") {
                     auto today = cast(Date) Clock.currTime(UTC());
                     res.headers["Cache-Control"] = "no-store";
                     static if (route == "GET service") {
                         bool writable;
-                        JSONValue[] items;
-                        foreach (entry; service.entries(k,req.query.get("vehicle",""),writable))
+                        JSONValue[] items, readings;
+                        Meter[] meters;
+                        foreach (entry; service.entries(k,req.query.get("vehicle",""),writable,meters))
                             items ~= dto(entry,today);
-                        send(res, JSONValue(["items":JSONValue(items),"writable":JSONValue(writable),
+                        foreach (m; meters)
+                            readings ~= JSONValue(["unit":m.unit,"value":m.value,"recorded":m.recorded]);
+                        send(res, JSONValue(["items":JSONValue(items),"meters":JSONValue(readings),"writable":JSONValue(writable),
                             "asOf":JSONValue(today.toISOExtString())]));
                     } else {
                         auto j = requestJson(req);
                         static if (route == "POST service") {
                             auto entry = ServiceEntry("",j["kind"].str,j["reference"].str,j["starts"].str,j["ends"].str);
+                            entry.unit = "unit" in j ? j["unit"].str : "";
+                            entry.interval = "interval" in j ? j["interval"].str : "";
+                            entry.limit = "limit" in j ? j["limit"].str : "";
+                            entry.checklist = labels(j,"checklist");
                             send(res, dto(service.plan(k,j["vehicle"].str,entry),today),201);
+                        } else static if (route == "POST meter") {
+                            service.record(k,j["vehicle"].str,Meter(j["unit"].str,j["value"].str));
+                            send(res, JSONValue(["status":"recorded"]),201);
                         } else {
-                            service.finish(k,j["vehicle"].str,j["id"].str,j["outcome"].str,today.toISOExtString());
+                            service.finish(k,j["vehicle"].str,j["id"].str,j["outcome"].str,today.toISOExtString(),labels(j,"results"));
                             send(res, JSONValue(["status":"completed"]));
                         }
                     }

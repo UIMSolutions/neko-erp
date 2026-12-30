@@ -12,9 +12,9 @@ compose ps
 compose exec -T app curl -fsS --max-time 5 http://127.0.0.1:8080/ready
 printf '\nApplication readiness passed\n'
 psql_local() { compose exec -T postgres psql -X -At -U neko -d neko -v ON_ERROR_STOP=1 "$@"; }
-history=$(psql_local -c "SELECT count(*)=50 AND min(version)=1 AND max(version)=50 AND count(DISTINCT version)=50 FROM neko_schema_migrations")
-[[ $history == t ]] || { echo 'Schema history does not match version 050' >&2; exit 1; }
-echo 'Schema history 001–050 passed'
+history=$(psql_local -c "SELECT count(*)=51 AND min(version)=1 AND max(version)=51 AND count(DISTINCT version)=51 FROM neko_schema_migrations")
+[[ $history == t ]] || { echo 'Schema history does not match version 051' >&2; exit 1; }
+echo 'Schema history 001–051 passed'
 result=$(psql_local -c 'SET row_security=off' -f - < scripts/inventory-consistency.sql)
 # psql prints SET as a command tag; use the last output line.
 [[ ${result##*$'\n'} == 0 ]] || { echo "Inventory consistency failed: $result" >&2; exit 1; }

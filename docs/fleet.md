@@ -17,7 +17,7 @@ implement dealer plate lending and test drives.
 
 ## Deployment and permissions
 
-Migrate PostgreSQL to 050 with the schema owner and reapply
+Migrate PostgreSQL to 051 with the schema owner and reapply
 `scripts/postgres-runtime-grants.sql` before using a restricted runtime.
 The fleet module requires PostgreSQL. SQLite returns HTTP 409 with
 `postgres_required`. The exclusion constraint uses built-in range types
@@ -55,7 +55,7 @@ Open Fleet, choose a vehicle in the availability panel and review the service
 list below it. The list shows the evaluation date in UTC. Reload to refresh.
 The owning organization's `fleet.vehicles.read` permission controls visibility.
 Grant `fleet.service.manage` in the same scope to create and finish entries.
-The module must be enabled. Schema 050 and updated runtime grants are required.
+The module must be enabled. Schema 051 and updated runtime grants are required.
 
 - Give an inspection a reference and due date. Record a pass or failure once.
   A failed inspection remains visible. Plan a separate follow-up when needed.
@@ -63,8 +63,6 @@ The module must be enabled. Schema 050 and updated runtime grants are required.
   planned, due within 30 days, due today or overdue until completed.
 - Enter a warranty reference, start date and inclusive end date. Status is
   future, active, expiring within 30 days (including today) or expired.
-  Only calendar validity is tracked. Mileage and operating hours are outside
-  this scope.
 
 Completion uses the UTC date of submission and may precede the due date.
 Entries cannot be edited or deleted via this API. These records support
@@ -74,7 +72,7 @@ or prevent bookings after a failed inspection. No notifications are sent.
 ### Service API
 
 Use the existing `/api/v1/fleet` base. GET `/service?vehicle=<id>` returns
-`items`, `asOf` and `writable`. POST `/service` creates an entry.
+`items`, `meters`, `asOf` and `writable`. POST `/service` creates an entry.
 
 ```json
 {"vehicle":"<id>","kind":"inspection","reference":"Annual check","starts":"2027-03-10","ends":"2027-03-10"}
@@ -88,4 +86,32 @@ date must be unique within the tenant.
 POST `/finish` with `vehicle`, entry `id` and `outcome`. Inspections accept
 `passed` or `failed`. Maintenance accepts `done`. The update is conditional
 on an open matching entry. A conflicting submission returns HTTP 409.
-Warranties expire by date and cannot be completed manually.
+Warranties expire by date or reading and cannot be completed manually.
+
+### Meter readings and inspection lists
+
+POST `/meter` with `{"vehicle":"<id>","unit":"km","value":"32000"}`.
+Use whole kilometres (`km`) or operating hours (`h`) as decimal strings of
+one to nine digits. Check the value before submission. Each vehicle has
+two independent counters. A new reading must exceed the previous one
+(409 on conflict). PostgreSQL records each accepted reading in the log
+and returns the latest value and UTC timestamp per counter via GET
+`/service`. There is no reset or correction endpoint. The same service
+permissions apply to readings and checklists.
+
+Optional fields for POST `/service` are as follows.
+
+- For maintenance, add `"unit":"km","interval":"5000"`. A current reading
+  is required. At 32000 km this fixes the target at 37000 km. Reaching it
+  makes the task due and passing it makes it overdue. The earlier of the
+  date and meter deadlines governs. Schedule each follow-up separately.
+- For warranty, add `"unit":"h","limit":"1500"`. Coverage expires at
+  1500 hours or after the inclusive end date. Within the calendar period,
+  a missing reading yields `unknown`. Limits and intervals are positive
+  and the resulting target cannot exceed 999999999.
+- For inspection, add `"checklist":["Lights","Brakes"]`. Supply up to
+  12 distinct trimmed labels of 1–80 UTF-8 bytes each. Submit the same
+  number of ordered results in POST `/finish`, for example
+  `"results":["passed","failed"],"outcome":"failed"`. Any failure
+  requires a failed overall result. Without a list the original single
+  outcome remains sufficient.
