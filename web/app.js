@@ -370,7 +370,85 @@ async function mountFleet(run){
  const vehicles=data.items||[],org=id=>id||'—';
  const today=new Date(),date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  let selected=vehicles[0]?.id,seq=0;
+ async function loadService(panel,vehicle){
+  const current=()=>run===renderId&&panel.isConnected&&$('fleetVehicle').value===vehicle;
+  panel.replaceChildren();
+  const view=document.createElement('section');
+  view.className='card card-body mt-3';
+  panel.append(view);
+  const live=()=>current()&&view.isConnected;
+  let info;
+  try{info=await api('fleet/service?'+new URLSearchParams({vehicle}));}
+  catch(e){if(live())error(new Error(message(e)));return;}
+  if(!live())return;
+  const types={inspection:tr('Prüfung','Inspection'),maintenance:tr('Wartung','Maintenance'),warranty:tr('Garantie','Warranty')};
+  const states={planned:tr('Geplant','Planned'),soon:tr('In 30 Tagen fällig oder früher','Due within 30 days'),
+   due:tr('Heute fällig','Due today'),overdue:tr('Überfällig','Overdue'),passed:tr('Bestanden','Passed'),
+   failed:tr('Nicht bestanden','Failed'),done:tr('Erledigt','Done'),future:tr('Noch nicht gültig','Not active yet'),
+   active:tr('Gültig','Active'),expiring:tr('Läuft binnen 30 Tagen ab','Expires within 30 days'),expired:tr('Abgelaufen','Expired')};
+  view.innerHTML=`<h3>${tr('Prüfungen, Wartung und Garantien','Inspections, maintenance and warranties')}</h3>
+   <p>${esc(info.asOf)} UTC · ${tr('Termine sperren keine Buchungen.','Appointments do not block bookings.')}</p>
+   <div id="careList" aria-live="polite"></div>`;
+  const list=$('careList');
+  if(!info.items?.length)list.textContent=tr('Noch keine Einträge.','No entries yet.');
+  for(const entry of info.items||[]){
+   const row=document.createElement('div');
+   row.className='border-top py-2';
+   const dates=entry.kind==='warranty'?entry.starts+' – '+entry.ends:entry.starts;
+   const tone=['overdue','failed','expired'].includes(entry.status)?'text-danger':'';
+   row.innerHTML=`<strong>${esc(types[entry.kind])} · ${esc(entry.reference)}</strong>
+    <div>${esc(dates)} · <strong class="${tone}">${esc(states[entry.status])}</strong> ${esc(entry.completed)}</div>`;
+   if(info.writable&&!entry.outcome&&entry.kind!=='warranty'){
+    for(const outcome of entry.kind==='inspection'?['passed','failed']:['done']){
+     const button=document.createElement('button');
+     button.className='btn btn-sm btn-outline-primary mt-2 me-2';
+     button.textContent=states[outcome];
+     button.dataset.outcome=outcome;
+     button.onclick=()=>{
+      if(!live()||!confirm(entry.reference+' · '+states[outcome]+'?'))return;
+      save(button,async()=>{
+       try{await api('fleet/finish',{vehicle,id:entry.id,outcome});}
+       finally{if(live())await loadService(panel,vehicle);}
+      });
+     };
+     row.append(button);
+    }
+   }
+   list.append(row);
+  }
+  if(!info.writable)return;
+  view.insertAdjacentHTML('beforeend',`<form id="careForm" class="border-top pt-3 mt-2">
+   <label for="careKind">${tr('Art','Type')}</label>
+   <select name="kind" id="careKind" class="form-select mb-2">${options(Object.entries(types))}</select>
+   <label for="careRef">${tr('Bezeichnung oder Vertragsnummer','Description or contract number')}</label>
+   <input id="careRef" name="reference" class="form-control mb-2" required maxlength="120">
+   <label id="careLabel" for="careStart"></label>
+   <input type="date" name="starts" id="careStart" required class="form-control mb-2" value="${esc(info.asOf)}">
+   <div id="careRange"><label for="careEnd">${tr('Gültig bis einschließlich','Valid through')}</label>
+   <input type="date" name="ends" id="careEnd" class="form-control mb-2"></div>
+   <button class="btn btn-primary">${tr('Eintrag speichern','Save entry')}</button></form>`);
+  const form=$('careForm'),kind=$('careKind'),end=$('careEnd');
+  function mode(){
+   const warranty=kind.value==='warranty';
+   $('careRange').hidden=end.disabled=!warranty;
+   end.required=warranty;end.min=$('careStart').value;
+   $('careLabel').textContent=warranty?tr('Gültig ab','Valid from'):tr('Fälligkeit','Due date');
+  }
+  kind.onchange=$('careStart').oninput=mode;mode();
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!live())return;
+   const entry=Object.fromEntries(new FormData(form));
+   if(entry.kind!=='warranty')entry.ends=entry.starts;
+   save(form.querySelector('button'),async()=>{
+    await api('fleet/service',{vehicle,...entry});
+    if(live())await loadService(panel,vehicle);
+   });
+  };
+ }
  function message(err){
+  if(err.message==='duplicate_entry')return tr('Eintrag bereits vorhanden.','Entry already exists.');
+  if(err.message==='entry_not_open')return tr('Eintrag nicht mehr offen.','Entry is no longer open.');
   if(err.message==='vehicle_unavailable')return tr('Zeitraum inzwischen belegt. Bitte erneut prüfen.','Dates already booked. Check again.');
   if(err.message==='duplicate_fleet_number')return tr('Fahrzeugnummer bereits vergeben.','Fleet number already in use.');
   if(err.message==='invalid_fleet_input')return tr('Bitte Nummer und Zeitraum prüfen.','Check number and date range.');
@@ -420,8 +498,11 @@ async function mountFleet(run){
    <div class="col"><label for="fleetEnd">${tr('Bis einschließlich','Through')}</label>
    <input type="date" class="form-control" id="fleetEnd" required name="ends" value="${date}"></div></div>
    <button class="btn btn-outline-primary">${tr('Prüfen','Check')}</button></form>
-   <div id="fleetResult" aria-live="polite"></div>`;
+   <div id="fleetResult" aria-live="polite"></div><div id="fleetService"></div>`;
   $('fleetVehicle').value=selected;
+  const panel=$('fleetService');
+  $('fleetVehicle').onchange=e=>{selected=e.target.value;loadService(panel,selected);};
+  loadService(panel,selected);
   const check=$('fleetCheck'),result=$('fleetResult');
   check.oninput=()=>{++seq;result.replaceChildren();$('fleetEnd').min=$('fleetStart').value;};
   check.onsubmit=e=>{e.preventDefault();refresh();};

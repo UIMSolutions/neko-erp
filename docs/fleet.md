@@ -17,7 +17,7 @@ implement dealer plate lending and test drives.
 
 ## Deployment and permissions
 
-Migrate PostgreSQL to 047 with the schema owner and reapply
+Migrate PostgreSQL to 050 with the schema owner and reapply
 `scripts/postgres-runtime-grants.sql` before using a restricted runtime.
 The fleet module requires PostgreSQL. SQLite returns HTTP 409 with
 `postgres_required`. The exclusion constraint uses built-in range types
@@ -48,3 +48,44 @@ refresh the period before selecting another date.
 Run `tests/fleet_http.py` against a disposable test instance for isolation,
 permissions and concurrent booking checks. For an end-to-end UI test use
 `tests/fleet_browser.py` with Playwright and Chromium on PostgreSQL.
+
+## Inspections, maintenance and warranties
+
+Open Fleet, choose a vehicle in the availability panel and review the service
+list below it. The list shows the evaluation date in UTC. Reload to refresh.
+The owning organization's `fleet.vehicles.read` permission controls visibility.
+Grant `fleet.service.manage` in the same scope to create and finish entries.
+The module must be enabled. Schema 050 and updated runtime grants are required.
+
+- Give an inspection a reference and due date. Record a pass or failure once.
+  A failed inspection remains visible. Plan a separate follow-up when needed.
+- Schedule maintenance for one date and mark it done once. Both types show
+  planned, due within 30 days, due today or overdue until completed.
+- Enter a warranty reference, start date and inclusive end date. Status is
+  future, active, expiring within 30 days (including today) or expired.
+  Only calendar validity is tracked. Mileage and operating hours are outside
+  this scope.
+
+Completion uses the UTC date of submission and may precede the due date.
+Entries cannot be edited or deleted via this API. These records support
+planning only. They neither reserve the vehicle nor determine roadworthiness
+or prevent bookings after a failed inspection. No notifications are sent.
+
+### Service API
+
+Use the existing `/api/v1/fleet` base. GET `/service?vehicle=<id>` returns
+`items`, `asOf` and `writable`. POST `/service` creates an entry.
+
+```json
+{"vehicle":"<id>","kind":"inspection","reference":"Annual check","starts":"2027-03-10","ends":"2027-03-10"}
+```
+
+Use the same date for both fields for inspection and maintenance. For
+warranty, supply the covered interval. The trimmed reference is required
+and limited to 120 UTF-8 bytes. The vehicle, kind, reference and start
+date must be unique within the tenant.
+
+POST `/finish` with `vehicle`, entry `id` and `outcome`. Inspections accept
+`passed` or `failed`. Maintenance accepts `done`. The update is conditional
+on an open matching entry. A conflicting submission returns HTTP 409.
+Warranties expire by date and cannot be completed manually.

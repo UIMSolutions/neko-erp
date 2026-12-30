@@ -240,7 +240,7 @@ final class IdentityService {
                                 if ([
                                         "crm.customers.read",
                                         "crm.customers.create",
-                                        "crm.customers.update", "crm.marketing.read", "crm.marketing.manage","sustainability.records.read","sustainability.records.create","education.records.read","education.records.create","fleet.vehicles.read","fleet.vehicles.manage","fleet.assignments.manage",
+                                        "crm.customers.update", "crm.marketing.read", "crm.marketing.manage","sustainability.records.read","sustainability.records.create","education.records.read","education.records.create","fleet.vehicles.read","fleet.vehicles.manage","fleet.service.manage","fleet.assignments.manage",
                                         "crm.addresses.read",
                                         "crm.addresses.manage",
                                         "crm.contacts.read", "crm.contacts.manage",
@@ -404,7 +404,7 @@ final class IdentityService {
                 }
                 if ([
                         "crm.customers.read", "crm.customers.create",
-                        "crm.customers.update", "crm.marketing.read", "crm.marketing.manage","sustainability.records.read","sustainability.records.create","education.records.read","education.records.create","fleet.vehicles.read","fleet.vehicles.manage","fleet.assignments.manage", "crm.addresses.read",
+                        "crm.customers.update", "crm.marketing.read", "crm.marketing.manage","sustainability.records.read","sustainability.records.create","education.records.read","education.records.create","fleet.vehicles.read","fleet.vehicles.manage","fleet.service.manage","fleet.assignments.manage", "crm.addresses.read",
                         "crm.addresses.manage", "crm.contacts.read",
                         "crm.contacts.manage", "crm.partnerroles.read",
                         "crm.partnerroles.manage", "crm.partnerlinks.read",

@@ -44,4 +44,27 @@ final class PostgresFleet : FleetStore {
               AND a.id=$3 AND a.destination=$4 AND NOT a.cancelled RETURNING a.id`,
             [tenant,vehicle,id,destination]).length == 1;
     }
+
+    ServiceEntry[] entries(string tenant, string vehicle) {
+        ServiceEntry[] rows;
+        foreach (r; db.scopedQuery(tenant, `SELECT id,kind,reference,to_char(starts,'YYYY-MM-DD'),
+            to_char(ends,'YYYY-MM-DD'),outcome,coalesce(to_char(completed,'YYYY-MM-DD'),'')
+            FROM fleet_service WHERE tenant=$1 AND vehicle=$2 ORDER BY completed IS NOT NULL,ends,id`,
+            [tenant,vehicle]))
+            rows ~= ServiceEntry(r[0],r[1],r[2],r[3],r[4],r[5],r[6]);
+        return rows;
+    }
+
+    bool addEntry(string tenant, string vehicle, ServiceEntry entry) {
+        return db.scopedQuery(tenant, `INSERT INTO fleet_service(tenant,vehicle,id,kind,reference,starts,ends)
+            VALUES($1,$2,$3,$4,$5,$6::date,$7::date) ON CONFLICT DO NOTHING RETURNING id`,
+            [tenant,vehicle,entry.id,entry.kind,entry.reference,entry.starts,entry.ends]).length == 1;
+    }
+
+    bool finish(string tenant, string vehicle, string id, string outcome, string today) {
+        return db.scopedQuery(tenant, `UPDATE fleet_service SET outcome=$4,completed=$5::date
+            WHERE tenant=$1 AND vehicle=$2 AND id=$3 AND completed IS NULL AND
+            ((kind='inspection' AND $4 IN ('passed','failed')) OR (kind='maintenance' AND $4='done'))
+            RETURNING id`, [tenant,vehicle,id,outcome,today]).length == 1;
+    }
 }
