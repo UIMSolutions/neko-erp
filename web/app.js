@@ -382,13 +382,38 @@ async function mountFleet(run){
   catch(e){if(live())error(new Error(message(e)));return;}
   if(!live())return;
   const types={inspection:tr('Prüfung','Inspection'),maintenance:tr('Wartung','Maintenance'),warranty:tr('Garantie','Warranty')};
-  const states={planned:tr('Geplant','Planned'),soon:tr('In 30 Tagen fällig oder früher','Due within 30 days'),
-   due:tr('Heute fällig','Due today'),overdue:tr('Überfällig','Overdue'),passed:tr('Bestanden','Passed'),
+  const states={unknown:tr('Zählerstand fehlt','Reading missing'),planned:tr('Geplant','Planned'),soon:tr('In 30 Tagen fällig oder früher','Due within 30 days'),
+   due:tr('Fällig','Due'),overdue:tr('Überfällig','Overdue'),passed:tr('Bestanden','Passed'),
    failed:tr('Nicht bestanden','Failed'),done:tr('Erledigt','Done'),future:tr('Noch nicht gültig','Not active yet'),
    active:tr('Gültig','Active'),expiring:tr('Läuft binnen 30 Tagen ab','Expires within 30 days'),expired:tr('Abgelaufen','Expired')};
   view.innerHTML=`<h3>${tr('Prüfungen, Wartung und Garantien','Inspections, maintenance and warranties')}</h3>
    <p>${esc(info.asOf)} UTC · ${tr('Termine sperren keine Buchungen.','Appointments do not block bookings.')}</p>
+   <div id="meterList" class="mb-2"></div>
    <div id="careList" aria-live="polite"></div>`;
+  const units=options([['km',tr('Kilometer','Kilometres')],['h',tr('Betriebsstunden','Operating hours')]]);
+  const meters=$('meterList');
+  for(const m of info.meters||[]){
+   const line=document.createElement('div');
+   line.textContent=m.value+' '+m.unit+' · '+m.recorded+' UTC';
+   meters.append(line);
+  }
+  if(info.writable){
+   meters.insertAdjacentHTML('beforeend',`<form id="meterForm" class="d-flex gap-2 flex-wrap my-2 align-items-end">
+    <label>${tr('Zähler','Meter')}<select class="form-select" name="unit">${units}</select></label>
+    <label>${tr('Neuer Stand (ganzzahlig)','New reading (whole units)')}<input class="form-control" name="value" type="number" min="0" max="999999999" required></label>
+    <button class="btn btn-outline-primary">${tr('Stand speichern','Save reading')}</button></form>`);
+   const meter=$('meterForm');
+   meter.onsubmit=e=>{
+    e.preventDefault();
+    if(!live())return;
+    const data=Object.fromEntries(new FormData(meter));
+    if(!confirm(data.value+' '+data.unit+' · '+tr('Verbindlich speichern?','Confirm reading?')))return;
+    save(meter.querySelector('button'),async()=>{
+     await api('fleet/meter',{vehicle,...data});
+     if(live())await loadService(panel,vehicle);
+    });
+   };
+  }
   const list=$('careList');
   if(!info.items?.length)list.textContent=tr('Noch keine Einträge.','No entries yet.');
   for(const entry of info.items||[]){
@@ -398,7 +423,44 @@ async function mountFleet(run){
    const tone=['overdue','failed','expired'].includes(entry.status)?'text-danger':'';
    row.innerHTML=`<strong>${esc(types[entry.kind])} · ${esc(entry.reference)}</strong>
     <div>${esc(dates)} · <strong class="${tone}">${esc(states[entry.status])}</strong> ${esc(entry.completed)}</div>`;
-   if(info.writable&&!entry.outcome&&entry.kind!=='warranty'){
+   if(entry.unit){
+    const limit=document.createElement('div');
+    limit.textContent=tr('Grenze','Limit')+' '+entry.limit+' '+entry.unit+
+     (entry.interval?' · '+tr('Intervall','Interval')+' '+entry.interval+' '+entry.unit:'');
+    row.append(limit);
+   }
+   const checks=[];
+   for(const [i,name] of (entry.checklist||[]).entries()){
+    const label=document.createElement('label');
+    label.className='d-block mt-1';
+    label.textContent=name+' · ';
+    if(entry.outcome)label.append(states[entry.results[i]]);
+    else if(info.writable){
+     const select=document.createElement('select');
+     select.className='form-select';
+     select.innerHTML=options([['','—'],['passed',states.passed],['failed',states.failed]]);
+     select.required=true;
+     label.append(select);
+     checks.push(select);
+    }
+    row.append(label);
+   }
+   if(checks.length){
+    const submit=document.createElement('button');
+    submit.className='btn btn-sm btn-outline-primary mt-2';
+    submit.textContent=tr('Prüfung abschließen','Complete inspection');
+    submit.onclick=()=>{
+     if(!live()||checks.some(c=>!c.reportValidity()))return;
+     const results=checks.map(c=>c.value);
+     const outcome=results.includes('failed')?'failed':'passed';
+     if(!confirm(entry.reference+' · '+states[outcome]+'?'))return;
+     save(submit,async()=>{
+      try{await api('fleet/finish',{vehicle,id:entry.id,outcome,results});}
+      finally{if(live())await loadService(panel,vehicle);}
+     });
+    };
+    row.append(submit);
+   }else if(info.writable&&!entry.outcome&&entry.kind!=='warranty'){
     for(const outcome of entry.kind==='inspection'?['passed','failed']:['done']){
      const button=document.createElement('button');
      button.className='btn btn-sm btn-outline-primary mt-2 me-2';
@@ -426,19 +488,38 @@ async function mountFleet(run){
    <input type="date" name="starts" id="careStart" required class="form-control mb-2" value="${esc(info.asOf)}">
    <div id="careRange"><label for="careEnd">${tr('Gültig bis einschließlich','Valid through')}</label>
    <input type="date" name="ends" id="careEnd" class="form-control mb-2"></div>
+   <label id="checkFields">${tr('Prüfpunkte (optional, je eine Zeile, maximal 12)','Checklist (optional, one per line, up to 12)')}
+    <textarea id="checkNames" class="form-control mb-2"></textarea></label>
+   <div id="limitFields"><label for="careUnit">${tr('Zusätzliche Zählergrenze','Additional meter limit')}</label>
+    <select id="careUnit" class="form-select mb-2"><option value="">${tr('Nur Datum','Date only')}</option>${units}</select>
+    <label id="limitLabel" for="careLimit"></label>
+    <input id="careLimit" type="number" required min="1" max="999999999" class="form-control mb-2"></div>
    <button class="btn btn-primary">${tr('Eintrag speichern','Save entry')}</button></form>`);
   const form=$('careForm'),kind=$('careKind'),end=$('careEnd');
   function mode(){
    const warranty=kind.value==='warranty';
+   const inspection=kind.value==='inspection';
+   $('checkFields').hidden=!inspection;
+   $('limitFields').hidden=inspection;
+   $('limitLabel').hidden=$('careLimit').hidden=$('careLimit').disabled=inspection||!$('careUnit').value;
+   $('limitLabel').textContent=warranty?tr('Absolute Garantiegrenze','Absolute warranty limit'):
+    tr('Intervall ab aktuellem Stand','Interval from current reading');
    $('careRange').hidden=end.disabled=!warranty;
    end.required=warranty;end.min=$('careStart').value;
    $('careLabel').textContent=warranty?tr('Gültig ab','Valid from'):tr('Fälligkeit','Due date');
   }
-  kind.onchange=$('careStart').oninput=mode;mode();
+  kind.onchange=()=>{$('careLimit').value='';mode();};
+  $('careUnit').onchange=()=>{$('careLimit').value='';mode();};
+  $('careStart').oninput=mode;mode();
   form.onsubmit=e=>{
    e.preventDefault();
    if(!live())return;
    const entry=Object.fromEntries(new FormData(form));
+   if(entry.kind==='inspection')entry.checklist=$('checkNames').value.split('\n').map(s=>s.trim()).filter(Boolean);
+   else if($('careUnit').value){
+    entry.unit=$('careUnit').value;
+    entry[entry.kind==='warranty'?'limit':'interval']=$('careLimit').value;
+   }
    if(entry.kind!=='warranty')entry.ends=entry.starts;
    save(form.querySelector('button'),async()=>{
     await api('fleet/service',{vehicle,...entry});
@@ -447,6 +528,8 @@ async function mountFleet(run){
   };
  }
  function message(err){
+  if(err.message==='meter_required')return tr('Zuerst den Zählerstand erfassen.','Record a reading first.');
+  if(err.message==='meter_not_increasing')return tr('Der neue Stand muss höher sein.','The new reading must be higher.');
   if(err.message==='duplicate_entry')return tr('Eintrag bereits vorhanden.','Entry already exists.');
   if(err.message==='entry_not_open')return tr('Eintrag nicht mehr offen.','Entry is no longer open.');
   if(err.message==='vehicle_unavailable')return tr('Zeitraum inzwischen belegt. Bitte erneut prüfen.','Dates already booked. Check again.');

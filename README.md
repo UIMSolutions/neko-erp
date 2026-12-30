@@ -1,6 +1,6 @@
 # Neko ERP v1.5 Dev4.5 – local setup and inventory overview (candidate)
 
-See [local Podman/Docker setup](docs/local-containers.md). Current schema: 050 ([fleet service](docs/fleet.md)), following 049 ([consumption](docs/consumption.md)).
+See [local Podman/Docker setup](docs/local-containers.md). Current schema: 051 ([fleet meters and inspections](docs/fleet.md)), following 049 ([consumption](docs/consumption.md)).
 
 # Inventory Dev3 – Purchase Receipt Integration (candidate)
 

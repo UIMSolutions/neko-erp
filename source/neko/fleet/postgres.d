@@ -45,26 +45,57 @@ final class PostgresFleet : FleetStore {
             [tenant,vehicle,id,destination]).length == 1;
     }
 
+    Meter[] meters(string tenant, string vehicle) {
+        Meter[] rows;
+        foreach (r; db.scopedQuery(tenant, `SELECT unit,reading,
+            to_char(recorded AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')
+            FROM fleet_meters WHERE tenant=$1 AND vehicle=$2 ORDER BY unit`, [tenant,vehicle]))
+            rows ~= Meter(r[0],r[1],r[2]);
+        return rows;
+    }
+
+    bool record(string tenant, string vehicle, Meter meter) {
+        return db.scopedQuery(tenant, `WITH changed AS (
+            INSERT INTO fleet_meters(tenant,vehicle,unit,reading) VALUES($1,$2,$3,$4::bigint)
+            ON CONFLICT(tenant,vehicle,unit) DO UPDATE SET reading=excluded.reading, recorded=clock_timestamp()
+            WHERE fleet_meters.reading<excluded.reading RETURNING tenant,vehicle,unit,reading,recorded)
+            INSERT INTO fleet_meter_log(tenant,vehicle,unit,reading,recorded)
+            SELECT tenant,vehicle,unit,reading,recorded FROM changed RETURNING unit`,
+            [tenant,vehicle,meter.unit,meter.value]).length == 1;
+    }
+
     ServiceEntry[] entries(string tenant, string vehicle) {
+        import std.json : parseJSON;
         ServiceEntry[] rows;
         foreach (r; db.scopedQuery(tenant, `SELECT id,kind,reference,to_char(starts,'YYYY-MM-DD'),
-            to_char(ends,'YYYY-MM-DD'),outcome,coalesce(to_char(completed,'YYYY-MM-DD'),'')
-            FROM fleet_service WHERE tenant=$1 AND vehicle=$2 ORDER BY completed IS NOT NULL,ends,id`,
-            [tenant,vehicle]))
-            rows ~= ServiceEntry(r[0],r[1],r[2],r[3],r[4],r[5],r[6]);
+            to_char(ends,'YYYY-MM-DD'),outcome,coalesce(to_char(completed,'YYYY-MM-DD'),''),
+            meter_unit,coalesce(nullif(meter_step,0)::text,''),coalesce(nullif(meter_limit,0)::text,''),
+            checklist,results FROM fleet_service WHERE tenant=$1 AND vehicle=$2
+            ORDER BY completed IS NOT NULL,ends,id`, [tenant,vehicle])) {
+            auto entry = ServiceEntry(r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]);
+            foreach (label; parseJSON(r[10]).array) entry.checklist ~= label.str;
+            foreach (result; parseJSON(r[11]).array) entry.results ~= result.str;
+            rows ~= entry;
+        }
         return rows;
     }
 
     bool addEntry(string tenant, string vehicle, ServiceEntry entry) {
-        return db.scopedQuery(tenant, `INSERT INTO fleet_service(tenant,vehicle,id,kind,reference,starts,ends)
-            VALUES($1,$2,$3,$4,$5,$6::date,$7::date) ON CONFLICT DO NOTHING RETURNING id`,
-            [tenant,vehicle,entry.id,entry.kind,entry.reference,entry.starts,entry.ends]).length == 1;
+        import std.json : JSONValue;
+        return db.scopedQuery(tenant, `INSERT INTO fleet_service(tenant,vehicle,id,kind,reference,starts,ends,
+            meter_unit,meter_step,meter_limit,checklist)
+            VALUES($1,$2,$3,$4,$5,$6::date,$7::date,$8,coalesce(nullif($9,'')::bigint,0),
+            coalesce(nullif($10,'')::bigint,0),$11::jsonb) ON CONFLICT DO NOTHING RETURNING id`,
+            [tenant,vehicle,entry.id,entry.kind,entry.reference,entry.starts,entry.ends,
+             entry.unit,entry.interval,entry.limit,JSONValue(entry.checklist).toString()]).length == 1;
     }
 
-    bool finish(string tenant, string vehicle, string id, string outcome, string today) {
-        return db.scopedQuery(tenant, `UPDATE fleet_service SET outcome=$4,completed=$5::date
+    bool finish(string tenant, string vehicle, string id, string outcome, string today, string[] results) {
+        import std.json : JSONValue;
+        return db.scopedQuery(tenant, `UPDATE fleet_service SET outcome=$4,completed=$5::date,results=$6::jsonb
             WHERE tenant=$1 AND vehicle=$2 AND id=$3 AND completed IS NULL AND
+            jsonb_array_length(checklist)=jsonb_array_length($6::jsonb) AND
             ((kind='inspection' AND $4 IN ('passed','failed')) OR (kind='maintenance' AND $4='done'))
-            RETURNING id`, [tenant,vehicle,id,outcome,today]).length == 1;
+            RETURNING id`, [tenant,vehicle,id,outcome,today,JSONValue(results).toString()]).length == 1;
     }
 }

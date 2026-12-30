@@ -11,6 +11,7 @@ admin = login('system')
 if not os.environ.get('NEKO_PG_DSN'):
     assert call(vehicles, token=admin, expected=409)['error'] == 'postgres_required'
     call('fleet/service?vehicle=x', token=admin, expected=409)
+    call('fleet/meter', {}, admin, 409)
     raise SystemExit
 
 a, b = ['fleet-' + uuid.uuid4().hex[:8] for _ in range(2)]
@@ -121,6 +122,43 @@ assert w['status']=='expiring'
 call(finish,dict(completion,id=w['id'],outcome='done'),x,409)
 assert {item['status'] for item in call(query,token=x)['items']} == {'failed','done','expiring'}
 assert not call(service+'?vehicle='+second['id'],token=x)['items']
+meter = 'fleet/meter'
+reading = dict(vehicle=v['id'],unit='km',value='100')
+call(meter,reading,read_key,403)
+call(meter,reading,y,403)
+for bad in ('-1','1.5','1000000000',''):
+    call(meter,dict(reading,value=bad),mechanic,422)
+call(meter,dict(reading,unit='mi'),mechanic,422)
+plan = dict(entry,reference='Oil',kind='maintenance',unit='km',interval='10',
+            starts='2099-12-31',ends='2099-12-31')
+call(service,plan,mechanic,409)
+cover = dict(warranty,reference='Engine',unit='h',limit='20',ends='2099-12-31')
+assert call(service,cover,mechanic,201)['status']=='unknown'
+call(meter,reading,mechanic,201)
+call(meter,reading,mechanic,409)
+call(meter,dict(reading,value='99'),mechanic,409)
+assert call(service,plan,mechanic,201)['limit']=='110'
+call(service,dict(plan,interval='999999999'),mechanic,422)
+call(meter,dict(reading,unit='h',value='19'),mechanic,201)
+call(meter,dict(reading,value='110'),mechanic,201)
+def statuses():
+    return {i['reference']:i['status'] for i in call(query,token=read_key)['items']}
+assert statuses()['Oil']=='due' and statuses()['Engine']=='active'
+call(meter,dict(reading,unit='h',value='20'),mechanic,201)
+call(meter,dict(reading,value='111'),mechanic,201)
+assert statuses()['Oil']=='overdue' and statuses()['Engine']=='expired'
+assert len(call(query,token=x)['meters'])==2
+assert not call(service+'?vehicle='+second['id'],token=x)['meters']
+call(service,dict(entry,checklist=['Wheel',' Wheel']),mechanic,422)
+call(service,dict(plan,checklist=['Wheel']),mechanic,422)
+check = call(service,dict(entry,reference='Safety',checklist=['Lights','Brake']),mechanic,201)
+report = dict(completion,id=check['id'],results=['passed','failed'])
+call(finish,dict(report,results=['failed']),mechanic,409)
+call(finish,dict(report,outcome='passed'),mechanic,422)
+call(finish,report,mechanic)
+saved = next(i for i in call(query,token=read_key)['items'] if i['id']==check['id'])
+assert saved['results']==report['results'] and saved['status']=='failed'
+call(meter,dict(reading,value='112'),mechanic,201)
 call('modules', {'id':'fleet','enabled':False}, x)
 call(query, token=x, expected=403)
 call(vehicles, token=x, expected=403)

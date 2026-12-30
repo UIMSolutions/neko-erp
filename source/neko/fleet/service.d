@@ -7,6 +7,7 @@ import neko.platform.moduleaccess : ModuleAccess;
 import std.algorithm : canFind;
 import std.datetime.date : Date;
 import std.string : strip;
+import std.conv : to;
 import std.uuid : randomUUID;
 
 class InvalidFleet : Exception { this() { super("invalid_fleet_input"); } }
@@ -44,10 +45,22 @@ private void validate(ref Vehicle v) {
         if (!isAlphaNum(c) && !(i && (c == '-' || c == '.'))) throw new InvalidFleet;
 }
 
+struct Meter {
+    string unit, value, recorded;
+}
+
+private long number(string value) {
+    if (!value.length || value.length > 9) throw new InvalidFleet;
+    foreach (c; value) if (c < '0' || c > '9') throw new InvalidFleet;
+    return value.to!long;
+}
+
 interface FleetStore {
+    Meter[] meters(string tenant, string vehicle);
+    bool record(string tenant, string vehicle, Meter meter);
     ServiceEntry[] entries(string tenant, string vehicle);
     bool addEntry(string tenant, string vehicle, ServiceEntry entry);
-    bool finish(string tenant, string vehicle, string id, string outcome, string today);
+    bool finish(string tenant, string vehicle, string id, string outcome, string today, string[] results);
     Vehicle[] vehicles(string tenant, string id);
     bool create(string tenant, Vehicle v);
     Assignment[] overlaps(string tenant, string vehicle, string starts, string ends);
@@ -63,9 +76,21 @@ final class FleetService {
         return f.tenant;
     }
 
-    ServiceEntry[] entries(string key, string vehicle, out bool writable) {
+    ServiceEntry[] entries(string key, string vehicle, out bool writable, out Meter[] meters) {
         auto tenant = serviceScope(key, vehicle, writable);
-        return store.entries(tenant,vehicle);
+        auto rows = store.entries(tenant,vehicle);
+        meters = store.meters(tenant,vehicle);
+        foreach (ref row; rows) row.attach(meters);
+        return rows;
+    }
+
+    void record(string key, string vehicle, Meter meter) {
+        bool writable;
+        auto tenant = serviceScope(key, vehicle, writable);
+        if (!writable) throw new FleetDenied;
+        if (!["km","h"].canFind(meter.unit)) throw new InvalidFleet;
+        number(meter.value);
+        if (!store.record(tenant,vehicle,meter)) throw new FleetConflict("meter_not_increasing");
     }
 
     ServiceEntry plan(string key, string vehicle, ServiceEntry entry) {
@@ -78,18 +103,41 @@ final class FleetService {
         foreach (c; entry.reference) if (c < 32 || c == 127) throw new InvalidFleet;
         checkDates(entry.starts,entry.ends);
         if (entry.kind != "warranty" && entry.starts != entry.ends) throw new InvalidFleet;
+        if (entry.checklist.length > 12 || (entry.checklist.length && entry.kind != "inspection"))
+            throw new InvalidFleet;
+        foreach (i, ref label; entry.checklist) {
+            label = label.strip;
+            if (!label.length || label.length > 80 || entry.checklist[0..i].canFind(label))
+                throw new InvalidFleet;
+            foreach (c; label) if (c < 32 || c == 127) throw new InvalidFleet;
+        }
+        if (entry.unit.length) {
+            if (!["km","h"].canFind(entry.unit) || entry.kind == "inspection") throw new InvalidFleet;
+            entry.attach(store.meters(tenant,vehicle));
+            if (entry.kind == "maintenance") {
+                if (entry.limit.length || !number(entry.interval)) throw new InvalidFleet;
+                if (!entry.current.length) throw new FleetConflict("meter_required");
+                auto target = number(entry.current) + number(entry.interval);
+                if (target > 999999999) throw new InvalidFleet;
+                entry.limit = target.to!string;
+            } else if (entry.interval.length || !number(entry.limit)) throw new InvalidFleet;
+        } else if (entry.interval.length || entry.limit.length) throw new InvalidFleet;
         entry.id = randomUUID().toString();
         if (!store.addEntry(tenant,vehicle,entry)) throw new FleetConflict("duplicate_entry");
         return entry;
     }
 
-    void finish(string key, string vehicle, string id, string outcome, string today) {
+    void finish(string key, string vehicle, string id, string outcome, string today, string[] results) {
         bool writable;
         auto tenant = serviceScope(key, vehicle, writable);
         if (!writable) throw new FleetDenied;
         if (!id.length || id.canFind('\0') || !["passed","failed","done"].canFind(outcome))
             throw new InvalidFleet;
-        if (!store.finish(tenant, vehicle, id, outcome, today)) throw new FleetConflict("entry_not_open");
+        if (results.length > 12) throw new InvalidFleet;
+        foreach (result; results) if (result != "passed" && result != "failed") throw new InvalidFleet;
+        if (results.length && outcome != (results.canFind("failed") ? "failed" : "passed"))
+            throw new InvalidFleet;
+        if (!store.finish(tenant, vehicle, id, outcome, today, results)) throw new FleetConflict("entry_not_open");
     }
 
     private FleetStore store;
@@ -199,18 +247,27 @@ unittest {
 
 struct ServiceEntry {
     string id, kind, reference, starts, ends, outcome, completed;
+    string unit, interval, limit, current;
+    string[] checklist, results;
+
+    void attach(Meter[] meters) {
+        foreach (m; meters) if (m.unit == unit) current = m.value;
+    }
 }
 
 string serviceStatus(ServiceEntry entry, Date today) {
     import std.datetime : days;
     if (entry.outcome.length) return entry.outcome;
     auto end = Date.fromISOExtString(entry.ends);
+    bool reached = entry.current.length && number(entry.current) >= number(entry.limit);
     if (entry.kind == "warranty") {
         if (today < Date.fromISOExtString(entry.starts)) return "future";
-        if (today > end) return "expired";
+        if (today > end || reached) return "expired";
+        if (entry.unit.length && !entry.current.length) return "unknown";
         return end <= today + 30.days ? "expiring" : "active";
     }
-    if (today > end) return "overdue";
+    if (today > end || (reached && number(entry.current) > number(entry.limit))) return "overdue";
+    if (reached) return "due";
     if (today == end) return "due";
     return end <= today + 30.days ? "soon" : "planned";
 }
