@@ -13,7 +13,7 @@ const h=vm.runInContext('workspaceGuidance',ctx);for(const v of Object.values(h)
 console.log('workspace navigation: coverage, order, permissions, extension fallback and bilingual guidance passed');
 
 // An entry link can only select a page in the signed-in user's workspace.
-const entries={educations:'education',automotive:'fleet',marketing:'marketing',pim:'products',inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders',
+const entries={sustainability:'sustainability',educations:'education',automotive:'fleet',marketing:'marketing',pim:'products',inventories:'stock',scm:'purchaseOrders',commerce:'salesOrders',
                retail:'help',operations:'help',hcm:'help',timesheet:'help'};
 for(const [slug,target] of Object.entries(entries)){
   for(const suffix of ['', '/']){

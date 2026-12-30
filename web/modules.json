@@ -409,6 +409,19 @@
     "title": "Inventory Management"
   },
   {
+    "id": "sustainability",
+    "title": "Consumption",
+    "version": "0.1.0",
+    "dependencies": ["core", "iam", "audit"],
+    "contributions": [{
+      "page": "sustainability",
+      "permission": "sustainability.records.read",
+      "de": "Verbrauch", "en": "Consumption",
+      "helpDe": "Monatsverbrauch je Messstelle erfassen und Summen je Organisation vergleichen.",
+      "helpEn": "Record monthly consumption by meter and compare totals per organization."
+    }]
+  },
+  {
     "id": "education",
     "title": "Qualifications",
     "version": "0.1.0",

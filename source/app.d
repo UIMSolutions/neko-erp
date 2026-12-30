@@ -1,6 +1,9 @@
 import neko.education.service : EducationService;
+import neko.sustainability.service : ConsumptionService;
 import neko.education.http : registerEducation;
+import neko.sustainability.http : registerConsumption;
 import neko.education.postgres : PostgresEducation;
+import neko.sustainability.postgres : PostgresConsumption;
 import neko.fleet.service;
 import neko.fleet.postgres;
 import neko.fleet.http;
@@ -291,8 +294,11 @@ void main(string[] args) {
     if (pg !is null) marketing = new MarketingService(new PostgresMarketing(pg), customers, new IdentityAuthorization(iam), moduleAccess);
     registerMarketing(router, iam, audit, marketing);
     EducationService education;
+    ConsumptionService sustainability;
     if (pg !is null) education = new EducationService(new PostgresEducation(pg), new IdentityAuthorization(iam), moduleAccess);
+    if (pg !is null) sustainability = new ConsumptionService(new PostgresConsumption(pg), new IdentityAuthorization(iam), moduleAccess);
     registerEducation(router, iam, audit, education);
+    registerConsumption(router, iam, audit, sustainability);
     FleetService fleet;
     if (pg !is null) fleet = new FleetService(new PostgresFleet(pg), new IdentityAuthorization(iam), moduleAccess);
     registerFleet(router, iam, audit, fleet);
