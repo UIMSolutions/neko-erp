@@ -25,7 +25,7 @@ void registerHttp(URLRouter router, CustomerService service, ModuleRegistry regi
         res.writeBody(import("index.html"), "text/html; charset=utf-8");
     };
     router.get("/", shell);
-    foreach (slug; ["automotive", "marketing", "pim", "inventories", "scm", "commerce", "retail", "operations", "hcm", "timesheet"]) {
+    foreach (slug; ["educations", "automotive", "marketing", "pim", "inventories", "scm", "commerce", "retail", "operations", "hcm", "timesheet"]) {
         router.get("/apps/" ~ slug, shell);
         router.get("/apps/" ~ slug ~ "/", shell);
     }
@@ -34,7 +34,7 @@ void registerHttp(URLRouter router, CustomerService service, ModuleRegistry regi
     audited(router,iam,audit,"GET","/api/v1/modules", (HTTPServerRequest req, HTTPServerResponse res) {
         if(!guard(req,res,iam,"modules.read"))return;
         JSONValue[] result;
-        foreach (m; registry.list()) result ~= JSONValue(["id":JSONValue(m.id),"title":JSONValue(m.title),"dependencies":JSONValue(m.dependencies),"enabled":JSONValue(modules.enabled(iam.tenant(token(req)),m.id)),"configurable":JSONValue(events !is null && (m.id=="crm" || m.id=="fleet"))]);
+        foreach (m; registry.list()) result ~= JSONValue(["id":JSONValue(m.id),"title":JSONValue(m.title),"dependencies":JSONValue(m.dependencies),"enabled":JSONValue(modules.enabled(iam.tenant(token(req)),m.id)),"configurable":JSONValue(events !is null && (m.id=="crm" || m.id=="fleet" || m.id=="education"))]);
         res.writeBody(JSONValue(result).toString(), "application/json");
     });
     audited(router,iam,audit,"POST","/api/v1/modules", (HTTPServerRequest req, HTTPServerResponse res) {
