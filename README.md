@@ -1,6 +1,6 @@
 # Neko ERP v1.5 Dev4.5 – local setup and inventory overview (candidate)
 
-See [local Podman/Docker setup](docs/local-containers.md). Current schema: 053 ([dealer plate loans](docs/fleet.md)), following 049 ([consumption](docs/consumption.md)).
+See [local Podman/Docker setup](docs/local-containers.md). Current schema: 054 ([test drives](docs/fleet.md)), following 049 ([consumption](docs/consumption.md)).
 
 # Inventory Dev3 – Purchase Receipt Integration (candidate)
 

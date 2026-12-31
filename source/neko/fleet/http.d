@@ -35,11 +35,20 @@ private JSONValue dto(Vehicle v) {
 }
 
 private JSONValue dto(Assignment a) {
-    return JSONValue(["id":a.id, "destination":a.destination, "starts":a.starts, "ends":a.ends]);
+    auto obj = JSONValue(["id":a.id, "destination":a.destination, "starts":a.starts, "ends":a.ends]);
+    if (a.reference.length) {
+        obj["reference"] = a.reference;
+        obj["begins"] = a.begins;
+        obj["until"] = a.until;
+        obj["loanState"] = a.loanState;
+        obj["plate"] = a.plate;
+        obj["canIssue"] = a.canIssue;
+    }
+    return obj;
 }
 
 void registerFleet(URLRouter router, IdentityService iam, AuditService audit, FleetService service) {
-    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter", "POST plates", "POST plates/return"]) {{
+    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter", "POST plates", "POST plates/return", "POST drives", "POST drives/issue"]) {{
         import std.string : split;
         enum parts = route.split(" ");
         audited(router, iam, audit, parts[0], "/api/v1/fleet/" ~ parts[1], (HTTPServerRequest req, HTTPServerResponse res) {
@@ -111,6 +120,16 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                         auto v = Vehicle("", j["organization"].str, j["number"].str, j["model"].str,
                             "plate" in j ? j["plate"].str : "");
                         send(res, dto(service.create(k,v)), 201);
+                    } else static if (route == "POST drives") {
+                        auto a = Assignment("",j["destination"].str,j["date"].str,j["date"].str,
+                            j["reference"].str,j["begins"].str,j["until"].str);
+                        import std.datetime : TimeOfDay;
+                        auto now = Clock.currTime(UTC());
+                        send(res,dto(service.planDrive(k,j["vehicle"].str,a,cast(Date) now,
+                            (cast(TimeOfDay) now).toISOExtString()[0..5])),201);
+                    } else static if (route == "POST drives/issue") {
+                        auto id = service.dispatch(k,j["vehicle"].str,j["destination"].str,j["id"].str,j["plate"].str);
+                        send(res,JSONValue(["id":id]),201);
                     } else static if (route == "POST assignments") {
                         auto a = Assignment("", j["destination"].str, j["starts"].str, j["ends"].str);
                         send(res, dto(service.assign(k,j["vehicle"].str,a)), 201);

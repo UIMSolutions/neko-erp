@@ -14,6 +14,7 @@ if not os.environ.get('NEKO_PG_DSN'):
     call('fleet/service?vehicle=x', token=admin, expected=409)
     call('fleet/meter', {}, admin, 409)
     call('fleet/plates',{},admin,409)
+    call('fleet/drives',{},admin,409)
     raise SystemExit
 
 a, b = ['fleet-' + uuid.uuid4().hex[:8] for _ in range(2)]
@@ -153,12 +154,12 @@ assert len(call(query,token=x)['meters'])==2
 assert not call(service+'?vehicle='+second['id'],token=x)['meters']
 call(service,dict(entry,checklist=['Wheel',' Wheel']),mechanic,422)
 call(service,dict(plan,checklist=['Wheel']),mechanic,422)
-check = call(service,dict(entry,reference='Safety',checklist=['Lights','Brake']),mechanic,201)
-report = dict(completion,id=check['id'],results=['passed','failed'])
+checklist_entry = call(service,dict(entry,reference='Safety',checklist=['Lights','Brake']),mechanic,201)
+report = dict(completion,id=checklist_entry['id'],results=['passed','failed'])
 call(finish,dict(report,results=['failed']),mechanic,409)
 call(finish,dict(report,outcome='passed'),mechanic,422)
 call(finish,report,mechanic)
-saved = next(i for i in call(query,token=read_key)['items'] if i['id']==check['id'])
+saved = next(i for i in call(query,token=read_key)['items'] if i['id']==checklist_entry['id'])
 assert saved['results']==report['results'] and saved['status']=='failed'
 call(meter,dict(reading,value='112'),mechanic,201)
 
@@ -237,6 +238,52 @@ current, previous = call(query,token=dealer)['loans']
 assert not current['returned'] and previous['id']==receipt['id']
 call(give_back,dict(receipt,id=current['id']),dealer)
 call(issue,dict(loan,vehicle=second['id']),dealer,201)
+# Minute windows share the existing vehicle exclusion with full-day assignments.
+drives, dispatch = 'fleet/drives', 'fleet/drives/issue'
+day = (date.fromisoformat(today)+timedelta(days=7)).isoformat()
+drive = dict(vehicle=v['id'],destination='depot',reference='T-18',date=day,begins='09:00',until='10:00')
+planner = login(a,'planner')
+call(drives,drive,read_key,403)
+call(drives,drive,y,403)
+call(drives,dict(drive,destination='office'),planner,403)
+for bad in (dict(begins='9:00'),dict(until='09:00'),dict(until='24:01'),dict(begins='08:65'),
+            dict(reference=' '),dict(date='2000-01-01')):
+    call(drives,dict(drive,**bad),planner,422)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    assert sorted(pool.map(lambda i: attempt(i,drives,drive),range(2)))==[201,409]
+booked, = check(planner,day,day)['items']
+assert booked['reference']=='T-18' and booked['begins']=='09:00' and not booked['canIssue']
+hidden, = check(read_key,day,day)['items']
+assert not hidden['id'] and 'reference' not in hidden
+call(drives,dict(drive,begins='09:59',until='11:00'),planner,409)
+adjacent = call(drives,dict(drive,begins='10:00',until='11:00'),planner,201)
+whole = dict(data,starts=day,ends=day)
+call(assignments,whole,x,409)
+link = dict(vehicle=v['id'],destination='depot',id=booked['id'],plate='B-06199')
+call(dispatch,link,x,409)
+for item in (booked,adjacent):
+    call(cancel,dict(vehicle=v['id'],destination='depot',id=item['id']),planner)
+call(assignments,whole,x,201)
+call(drives,drive,planner,409)
+
+# Only a live booking with both permissions can issue a linked dealer plate.
+active = call(drives,dict(drive,date=today,begins='00:00',until='24:00'),planner,201)
+link['id']=active['id']
+call(dispatch,link,planner,403)
+call(dispatch,link,dealer,403)
+call(dispatch,link,y,403)
+call(dispatch,dict(link,destination='office'),x,409)
+call(dispatch,dict(link,plate='MÜ06123'),x,409)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    assert sorted(pool.map(lambda i: attempt(i,dispatch,link),range(2)))==[201,409]
+issued = call(query,token=dealer)['loans'][0]
+assert issued['trip']=='T-18' and issued['plate']=='B06199'
+assert check(planner,today,today)['items'][0]['plate']==''
+assert check(x,today,today)['items'][0]['loanState']=='issued'
+call(cancel,dict(vehicle=v['id'],destination='depot',id=active['id']),x,409)
+call(give_back,dict(receipt,id=issued['id']),dealer)
+assert check(x,today,today)['items'][0]['loanState']=='returned'
+call(dispatch,link,x,409)
 call('modules', {'id':'fleet','enabled':False}, x)
 call(query, token=x, expected=403)
 call(vehicles, token=x, expected=403)

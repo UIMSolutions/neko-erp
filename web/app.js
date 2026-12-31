@@ -399,7 +399,10 @@ async function mountFleet(run){
    const open=loans.find(l=>!l.returned);
    async function submitLoan(button,path,data){
     await save(button,async()=>{
-     try{await api('fleet/plates'+path,{vehicle,...data});}
+     try{
+      await api('fleet/plates'+path,{vehicle,...data});
+      if(live()&&path)panel.dispatchEvent(new Event('plateReturned'));
+     }
      finally{if(live())await loadService(panel,vehicle);}
     });
    }
@@ -605,6 +608,8 @@ async function mountFleet(run){
  function message(err){
   if(err.message==='follow_up_conflict')return tr('Wartung bleibt offen. Folgetermin bereits belegt oder Zählergrenze überschritten.',
    'Maintenance remains open. Next date conflicts or meter limit exceeded.');
+  if(err.message==='drive_unavailable')return tr('Ausgabe nur während der Probefahrt mit freiem Fahrzeug und Kennzeichen möglich.',
+   'Issue requires an active test drive window, available vehicle and plate.');
   if(err.message==='plate_unavailable')return tr('Kennzeichen oder Fahrzeug bereits belegt.','Plate or vehicle already in use.');
   if(err.message==='loan_not_open')return tr('Ausgabe nicht mehr offen.','Loan is no longer open.');
   if(err.message==='meter_required')return tr('Zuerst den Zählerstand erfassen.','Record a reading first.');
@@ -660,22 +665,53 @@ async function mountFleet(run){
    <div class="col"><label for="fleetEnd">${tr('Bis einschließlich','Through')}</label>
    <input type="date" class="form-control" id="fleetEnd" required name="ends" value="${date}"></div></div>
    <button class="btn btn-outline-primary">${tr('Prüfen','Check')}</button></form>
-   <div id="fleetResult" aria-live="polite"></div><div id="fleetService"></div>`;
+   <div id="fleetResult" aria-live="polite"></div><div id="drivePanel"></div><div id="fleetService"></div>`;
   $('fleetVehicle').value=selected;
   const panel=$('fleetService');
   $('fleetVehicle').onchange=e=>{selected=e.target.value;loadService(panel,selected);};
   loadService(panel,selected);
   const check=$('fleetCheck'),result=$('fleetResult');
-  check.oninput=()=>{++seq;result.replaceChildren();$('fleetEnd').min=$('fleetStart').value;};
+  const drives=$('drivePanel');
+  panel.addEventListener('plateReturned',()=>{if(result.childElementCount)refresh();});
+  check.oninput=()=>{++seq;drives.replaceChildren();result.replaceChildren();$('fleetEnd').min=$('fleetStart').value;};
   check.onsubmit=e=>{e.preventDefault();refresh();};
   async function refresh(){
    const stamp=++seq, query=new URLSearchParams(new FormData(check)), current=()=>run===renderId&&seq===stamp;
    result.replaceChildren();
+   drives.replaceChildren();
    const vehicle=vehicles.find(v=>v.id===query.get('vehicle'));
    const editable=scopes.includes(vehicle.organization);
    try{
     const response=await api('fleet/assignments?'+query);
     if(!current())return;
+    if(editable&&targets.length){
+     drives.innerHTML=`<form id="driveForm" class="card card-body my-3">
+      <h3>${tr('Probefahrt reservieren','Reserve test drive')}</h3>
+      <label for="driveRef">${tr('Fahrtreferenz','Trip reference')}</label>
+      <input id="driveRef" class="form-control mb-2" name="reference" required maxlength="80">
+      <label for="driveOrg">${tr('Zielorganisation','Destination organization')}</label>
+      <select class="form-select mb-2" id="driveOrg" name="destination">${options(targets.map(id=>[id,id]))}</select>
+      <label for="driveDate">${tr('Datum','Date')} (UTC)</label>
+      <input id="driveDate" class="form-control mb-2" type="date" name="date" required value="${esc(query.get('starts'))}">
+      <div class="row mb-2"><label class="col">${tr('Von','From')} (UTC)
+       <input class="form-control" type="time" required name="begins" value="09:00"></label>
+       <label class="col">${tr('Bis','Until')} (UTC)
+       <input class="form-control" type="time" required name="until" value="10:00"></label></div>
+      <button class="btn btn-primary">${tr('Probefahrt buchen','Book test drive')}</button></form>`;
+     const form=$('driveForm');
+     form.onsubmit=e=>{
+      e.preventDefault();
+      if(!current())return;
+      const data=Object.fromEntries(new FormData(form));
+      save(form.querySelector('button'),async()=>{
+       await api('fleet/drives',{vehicle:vehicle.id,...data});
+       if(current()){
+        $('fleetStart').value=$('fleetEnd').min=$('fleetEnd').value=data.date;
+        await refresh();
+       }
+      });
+     };
+    }
     if(response.available){
      result.innerHTML='<p class="alert alert-success">'+tr('Frei','Available')+'</p>';
      if(!editable)return;
@@ -693,12 +729,35 @@ async function mountFleet(run){
       const row=document.createElement('div');
       row.className='card card-body mb-2';
       row.textContent=a.starts+' – '+a.ends+' · '+org(a.destination);
-      if(editable&&a.id&&targets.includes(a.destination)){
+      if(a.reference){
+       row.textContent=[tr('Probefahrt','Test drive'),a.reference,a.starts,a.begins+' – '+a.until+' UTC',org(a.destination),
+        a.plate,a.loanState==='issued'?tr('Ausgegeben','Issued'):a.loanState==='returned'?tr('Zurückgegeben','Returned'):''].filter(Boolean).join(' · ');
+       const utc=new Date().toISOString();
+       if(a.canIssue&&a.starts===utc.slice(0,10)&&a.begins<=utc.slice(11,16)&&utc.slice(11,16)<a.until){
+        const issue=document.createElement('form');
+        issue.className='d-flex gap-2 mt-2';
+        issue.innerHTML=`<label>${tr('Händlerkennzeichen im Fahrtzeitraum','Dealer plate during trip window')}
+         <input name="plate" required maxlength="48" class="form-control"></label>
+         <button class="btn btn-outline-primary align-self-end">${tr('Ausgeben','Issue')}</button>`;
+        issue.onsubmit=e=>{
+         e.preventDefault();
+         const plate=issue.elements.plate.value;
+         if(!current()||!confirm(a.reference+' · '+plate+'?'))return;
+         save(issue.querySelector('button'),async()=>{
+          await api('fleet/drives/issue',{vehicle:vehicle.id,destination:a.destination,id:a.id,plate});
+          if(run===renderId&&selected===vehicle.id)await loadService(panel,vehicle.id);
+          if(current())await refresh();
+         });
+        };
+        row.append(issue);
+       }
+      }
+      if(editable&&a.id&&targets.includes(a.destination)&&!a.loanState){
        const button=document.createElement('button');
        button.className='btn btn-outline-danger mt-2';
-       button.textContent=tr('Zuordnung stornieren','Cancel assignment');
+       button.textContent=a.reference?tr('Probefahrt stornieren','Cancel test drive'):tr('Zuordnung stornieren','Cancel assignment');
        button.onclick=()=>{
-        if(!confirm(tr('Gesamte Zuordnung stornieren?','Cancel the entire assignment?')))return;
+        if(!confirm(a.reference?tr('Probefahrt stornieren?','Cancel test drive?'):tr('Gesamte Zuordnung stornieren?','Cancel the entire assignment?')))return;
         save(button,async()=>{
          try{await api('fleet/cancel',{vehicle:vehicle.id,id:a.id,destination:a.destination});}
          finally{if(current())await refresh();}

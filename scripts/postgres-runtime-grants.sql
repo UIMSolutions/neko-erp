@@ -1,4 +1,4 @@
--- Run as schema owner AFTER current migrations (053) in the dedicated neko database.
+-- Run as schema owner AFTER current migrations (054) in the dedicated neko database.
 -- Create neko_runtime LOGIN separately with a securely supplied password.
 ALTER ROLE neko_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO neko_runtime;
@@ -22,7 +22,7 @@ GRANT UPDATE(outcome,completed,results) ON fleet_service TO neko_runtime;
 GRANT SELECT, INSERT ON fleet_meters, fleet_meter_log TO neko_runtime;
 GRANT UPDATE(reading,recorded) ON fleet_meters TO neko_runtime;
 GRANT SELECT, INSERT ON fleet_vehicles, fleet_assignments TO neko_runtime;
-GRANT UPDATE(cancelled) ON fleet_assignments TO neko_runtime;
+GRANT UPDATE(cancelled,loan_id) ON fleet_assignments TO neko_runtime;
 GRANT SELECT, INSERT ON fleet_plate_loans TO neko_runtime;
 GRANT UPDATE(returned) ON fleet_plate_loans TO neko_runtime;
 
