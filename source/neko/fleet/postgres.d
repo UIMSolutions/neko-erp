@@ -70,11 +70,14 @@ final class PostgresFleet : FleetStore {
         foreach (r; db.scopedQuery(tenant, `SELECT id,kind,reference,to_char(starts,'YYYY-MM-DD'),
             to_char(ends,'YYYY-MM-DD'),outcome,coalesce(to_char(completed,'YYYY-MM-DD'),''),
             meter_unit,coalesce(nullif(meter_step,0)::text,''),coalesce(nullif(meter_limit,0)::text,''),
-            checklist,results FROM fleet_service WHERE tenant=$1 AND vehicle=$2
+            checklist,results,coalesce(nullif(repeat_days,0)::text,''),coalesce(previous_id,'')
+            FROM fleet_service WHERE tenant=$1 AND vehicle=$2
             ORDER BY completed IS NOT NULL,ends,id`, [tenant,vehicle])) {
             auto entry = ServiceEntry(r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]);
             foreach (label; parseJSON(r[10]).array) entry.checklist ~= label.str;
             foreach (result; parseJSON(r[11]).array) entry.results ~= result.str;
+            entry.repeatDays = r[12];
+            entry.previousId = r[13];
             rows ~= entry;
         }
         return rows;
@@ -83,19 +86,45 @@ final class PostgresFleet : FleetStore {
     bool addEntry(string tenant, string vehicle, ServiceEntry entry) {
         import std.json : JSONValue;
         return db.scopedQuery(tenant, `INSERT INTO fleet_service(tenant,vehicle,id,kind,reference,starts,ends,
-            meter_unit,meter_step,meter_limit,checklist)
+            meter_unit,meter_step,meter_limit,checklist,repeat_days)
             VALUES($1,$2,$3,$4,$5,$6::date,$7::date,$8,coalesce(nullif($9,'')::bigint,0),
-            coalesce(nullif($10,'')::bigint,0),$11::jsonb) ON CONFLICT DO NOTHING RETURNING id`,
+            coalesce(nullif($10,'')::bigint,0),$11::jsonb,coalesce(nullif($12,'')::int,0))
+            ON CONFLICT DO NOTHING RETURNING id`,
             [tenant,vehicle,entry.id,entry.kind,entry.reference,entry.starts,entry.ends,
-             entry.unit,entry.interval,entry.limit,JSONValue(entry.checklist).toString()]).length == 1;
+             entry.unit,entry.interval,entry.limit,JSONValue(entry.checklist).toString(),entry.repeatDays]).length == 1;
     }
 
-    bool finish(string tenant, string vehicle, string id, string outcome, string today, string[] results) {
+    string finish(string tenant, string vehicle, string id, string outcome, string today,
+                  string[] results, bool stop, string nextId) {
         import std.json : JSONValue;
-        return db.scopedQuery(tenant, `UPDATE fleet_service SET outcome=$4,completed=$5::date,results=$6::jsonb
-            WHERE tenant=$1 AND vehicle=$2 AND id=$3 AND completed IS NULL AND
-            jsonb_array_length(checklist)=jsonb_array_length($6::jsonb) AND
-            ((kind='inspection' AND $4 IN ('passed','failed')) OR (kind='maintenance' AND $4='done'))
-            RETURNING id`, [tenant,vehicle,id,outcome,today,JSONValue(results).toString()]).length == 1;
+        // Lock the original before inserting a successor. Only close it if the
+        // insert succeeded or no successor was requested.
+        auto rows = db.scopedQuery(tenant, `WITH candidate AS (
+            SELECT s.*, $5::date + repeat_days AS next_date,
+                CASE WHEN meter_unit='' THEN 0 ELSE m.reading + meter_step END AS next_limit
+            FROM fleet_service s LEFT JOIN fleet_meters m
+                ON (m.tenant,m.vehicle,m.unit)=(s.tenant,s.vehicle,s.meter_unit)
+            WHERE s.tenant=$1 AND s.vehicle=$2 AND s.id=$3 AND s.completed IS NULL
+              AND jsonb_array_length(s.checklist)=jsonb_array_length($6::jsonb)
+              AND ((s.kind='inspection' AND $4 IN ('passed','failed')) OR (s.kind='maintenance' AND $4='done'))
+              AND (NOT $7::boolean OR repeat_days>0)
+            FOR UPDATE OF s
+        ), successor AS (
+            INSERT INTO fleet_service(tenant,vehicle,id,kind,reference,starts,ends,
+                meter_unit,meter_step,meter_limit,repeat_days,previous_id)
+            SELECT tenant,vehicle,$8,kind,reference,next_date,next_date,
+                meter_unit,meter_step,next_limit,repeat_days,id
+            FROM candidate WHERE repeat_days>0 AND NOT $7::boolean AND next_limit<=999999999
+            ON CONFLICT DO NOTHING RETURNING previous_id
+        ), closed AS (
+            UPDATE fleet_service s SET outcome=$4,completed=$5::date,results=$6::jsonb
+            FROM candidate c WHERE s.tenant=$1 AND s.vehicle=$2 AND s.id=c.id AND s.completed IS NULL
+              AND (c.repeat_days=0 OR $7::boolean OR EXISTS (SELECT 1 FROM successor WHERE previous_id=c.id))
+            RETURNING s.id
+        ) SELECT CASE WHEN EXISTS (SELECT 1 FROM closed) THEN 'ok'
+            WHEN EXISTS (SELECT 1 FROM candidate) THEN 'follow_up_conflict'
+            ELSE 'entry_not_open' END`,
+            [tenant,vehicle,id,outcome,today,JSONValue(results).toString(),stop ? "true" : "false",nextId]);
+        return rows[0][0] == "ok" ? "" : rows[0][0];
     }
 }

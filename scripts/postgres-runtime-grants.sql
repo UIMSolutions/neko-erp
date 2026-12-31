@@ -1,4 +1,4 @@
--- Run as schema owner AFTER current migrations (051) in the dedicated neko database.
+-- Run as schema owner AFTER current migrations (052) in the dedicated neko database.
 -- Create neko_runtime LOGIN separately with a securely supplied password.
 ALTER ROLE neko_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO neko_runtime;

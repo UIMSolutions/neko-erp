@@ -14,7 +14,8 @@ import std.datetime : Date, Clock, UTC;
 private JSONValue dto(ServiceEntry e, Date today) {
     auto obj = JSONValue(["id":e.id,"kind":e.kind,"reference":e.reference,"starts":e.starts,"ends":e.ends,
         "outcome":e.outcome,"completed":e.completed,"status":serviceStatus(e,today),
-        "unit":e.unit,"interval":e.interval,"limit":e.limit]);
+        "unit":e.unit,"interval":e.interval,"limit":e.limit,
+        "repeatDays":e.repeatDays,"previousId":e.previousId]);
     obj["checklist"] = JSONValue(e.checklist);
     obj["results"] = JSONValue(e.results);
     return obj;
@@ -63,6 +64,7 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                         auto j = requestJson(req);
                         static if (route == "POST service") {
                             auto entry = ServiceEntry("",j["kind"].str,j["reference"].str,j["starts"].str,j["ends"].str);
+                            entry.repeatDays = "repeatDays" in j ? j["repeatDays"].str : "";
                             entry.unit = "unit" in j ? j["unit"].str : "";
                             entry.interval = "interval" in j ? j["interval"].str : "";
                             entry.limit = "limit" in j ? j["limit"].str : "";
@@ -72,7 +74,8 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                             service.record(k,j["vehicle"].str,Meter(j["unit"].str,j["value"].str));
                             send(res, JSONValue(["status":"recorded"]),201);
                         } else {
-                            service.finish(k,j["vehicle"].str,j["id"].str,j["outcome"].str,today.toISOExtString(),labels(j,"results"));
+                            service.finish(k,j["vehicle"].str,j["id"].str,j["outcome"].str,today.toISOExtString(),
+                                labels(j,"results"),"stopSeries" in j ? j["stopSeries"].boolean : false);
                             send(res, JSONValue(["status":"completed"]));
                         }
                     }

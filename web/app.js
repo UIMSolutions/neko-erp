@@ -429,6 +429,21 @@ async function mountFleet(run){
      (entry.interval?' · '+tr('Intervall','Interval')+' '+entry.interval+' '+entry.unit:'');
     row.append(limit);
    }
+   let stop;
+   if(entry.repeatDays){
+    const cycle=document.createElement('div');
+    cycle.textContent=tr('Wartungsintervall','Maintenance interval')+' · '+entry.repeatDays+tr(' Tage',' days');
+    if(info.writable&&!entry.outcome){
+     const label=document.createElement('label');
+     label.className='d-block mt-1';
+     stop=document.createElement('input');
+     stop.type='checkbox';
+     stop.name='stopSeries';
+     label.append(stop,tr(' Serie mit diesem Abschluss beenden',' End series on completion'));
+     cycle.append(label);
+    }
+    row.append(cycle);
+   }
    const checks=[];
    for(const [i,name] of (entry.checklist||[]).entries()){
     const label=document.createElement('label');
@@ -467,9 +482,12 @@ async function mountFleet(run){
      button.textContent=states[outcome];
      button.dataset.outcome=outcome;
      button.onclick=()=>{
-      if(!live()||!confirm(entry.reference+' · '+states[outcome]+'?'))return;
+      const stopSeries=!!stop?.checked;
+      const action=!stop?'':stopSeries?tr(' · Serie beenden',' · End series'):
+       tr(' · Folgewartung anlegen',' · Schedule next service');
+      if(!live()||!confirm(entry.reference+' · '+states[outcome]+action+'?'))return;
       save(button,async()=>{
-       try{await api('fleet/finish',{vehicle,id:entry.id,outcome});}
+       try{await api('fleet/finish',{vehicle,id:entry.id,outcome,stopSeries});}
        finally{if(live())await loadService(panel,vehicle);}
       });
      };
@@ -490,6 +508,12 @@ async function mountFleet(run){
    <input type="date" name="ends" id="careEnd" class="form-control mb-2"></div>
    <label id="checkFields">${tr('Prüfpunkte (optional, je eine Zeile, maximal 12)','Checklist (optional, one per line, up to 12)')}
     <textarea id="checkNames" class="form-control mb-2"></textarea></label>
+   <div id="repeatFields">
+    <label for="repeatDays">${tr('Folgewartung in Tagen ab Abschluss (optional)','Days from completion to next service (optional)')}</label>
+    <input id="repeatDays" name="repeatDays" type="number" min="1" max="3650" class="form-control">
+    <p class="text-secondary">${tr('Leer lassen für einmalige Wartung. Vor Abschluss den Zählerstand aktualisieren.',
+     'Leave blank for one-time maintenance. Update the reading before completion.')}</p>
+   </div>
    <div id="limitFields"><label for="careUnit">${tr('Zusätzliche Zählergrenze','Additional meter limit')}</label>
     <select id="careUnit" class="form-select mb-2"><option value="">${tr('Nur Datum','Date only')}</option>${units}</select>
     <label id="limitLabel" for="careLimit"></label>
@@ -499,6 +523,7 @@ async function mountFleet(run){
   function mode(){
    const warranty=kind.value==='warranty';
    const inspection=kind.value==='inspection';
+   $('repeatFields').hidden=$('repeatDays').disabled=kind.value!=='maintenance';
    $('checkFields').hidden=!inspection;
    $('limitFields').hidden=inspection;
    $('limitLabel').hidden=$('careLimit').hidden=$('careLimit').disabled=inspection||!$('careUnit').value;
@@ -528,6 +553,8 @@ async function mountFleet(run){
   };
  }
  function message(err){
+  if(err.message==='follow_up_conflict')return tr('Wartung bleibt offen. Folgetermin bereits belegt oder Zählergrenze überschritten.',
+   'Maintenance remains open. Next date conflicts or meter limit exceeded.');
   if(err.message==='meter_required')return tr('Zuerst den Zählerstand erfassen.','Record a reading first.');
   if(err.message==='meter_not_increasing')return tr('Der neue Stand muss höher sein.','The new reading must be higher.');
   if(err.message==='duplicate_entry')return tr('Eintrag bereits vorhanden.','Entry already exists.');
