@@ -43,8 +43,11 @@ final class IdentityService {
             enforce((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_', "invalid_id");
     }
 
+    enum minimumPasswordBytes = 12;
+    enum maximumPasswordBytes = 256;
+
     private void passwordCheck(string p) {
-        enforce(p.length >= 12 && p.length <= 256, "invalid_password");
+        enforce(p.length >= minimumPasswordBytes && p.length <= maximumPasswordBytes, "invalid_password");
     }
 
     private string[] adminRights(string t) {
@@ -170,7 +173,7 @@ final class IdentityService {
     }
 
     string login(string t, string id, string password) {
-        if (password.length > 256)
+        if (password.length > maximumPasswordBytes)
             return "";
         string hash = dummy;
         bool found;
@@ -491,6 +494,33 @@ final class IdentityService {
             if (u.id == s.user)
                 return u.organization;
         return "";
+    }
+
+    // Derive both owner dimensions from a live session. Never refresh peers.
+    private bool otherSessions(string current, bool revoke, out size_t count) {
+        auto owner = context(current);
+        if (!owner.user.length)
+            return false;
+        pruneSessions(Clock.currTime);
+        if (current !in sessions)
+            return false;
+        foreach (key; sessions.keys) {
+            auto peer = sessions[key];
+            if (key == current || peer.tenant != owner.tenant || peer.user != owner.user)
+                continue;
+            ++count;
+            if (revoke)
+                sessions.remove(key);
+        }
+        return true;
+    }
+
+    bool countOtherSessions(string current, out size_t count) {
+        return otherSessions(current, false, count);
+    }
+
+    bool revokeOtherSessions(string current, out size_t count) {
+        return otherSessions(current, true, count);
     }
 
     void logout(string k) {
