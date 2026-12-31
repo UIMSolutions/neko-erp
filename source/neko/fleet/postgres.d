@@ -24,24 +24,31 @@ final class PostgresFleet : FleetStore {
 
     Assignment[] overlaps(string tenant, string vehicle, string starts, string ends) {
         Assignment[] rows;
-        foreach (r; db.scopedQuery(tenant, `SELECT a.id,a.destination,to_char(a.starts,'YYYY-MM-DD'),to_char(a.ends,'YYYY-MM-DD')
+        foreach (r; db.scopedQuery(tenant, `SELECT a.id,a.destination,to_char(a.starts,'YYYY-MM-DD'),to_char(a.ends,'YYYY-MM-DD'),
+            a.drive_ref,left(a.drive_start::text,5),left(a.drive_end::text,5),
+            CASE WHEN a.loan_id IS NULL THEN '' WHEN l.returned IS NULL THEN 'issued' ELSE 'returned' END,
+            coalesce(l.plate,'')
             FROM fleet_assignments a JOIN fleet_vehicles v USING(tenant,slot)
+            LEFT JOIN fleet_plate_loans l ON l.tenant=a.tenant AND l.id=a.loan_id AND l.vehicle=v.id
             WHERE v.tenant=$1 AND v.id=$2 AND NOT a.cancelled
-              AND a.starts <= $4::date AND a.ends >= $3::date ORDER BY a.starts`, [tenant,vehicle,starts,ends]))
-            rows ~= Assignment(r[0],r[1],r[2],r[3]);
+              AND a.starts <= $4::date AND a.ends >= $3::date ORDER BY a.starts,a.drive_start`, [tenant,vehicle,starts,ends]))
+            rows ~= Assignment(r[0],r[1],r[2],r[3],r[4],r[4].length ? r[5] : "",
+                r[4].length ? r[6] : "",r[7],r[8]);
         return rows;
     }
 
     bool reserve(string tenant, string vehicle, Assignment a) {
-        return db.scopedQuery(tenant, `INSERT INTO fleet_assignments(tenant,id,slot,destination,starts,ends)
-            SELECT tenant,$3,slot,$4,$5::date,$6::date FROM fleet_vehicles WHERE tenant=$1 AND id=$2
-            ON CONFLICT DO NOTHING RETURNING id`, [tenant,vehicle,a.id,a.destination,a.starts,a.ends]).length == 1;
+        return db.scopedQuery(tenant, `INSERT INTO fleet_assignments(tenant,id,slot,destination,starts,ends,drive_ref,drive_start,drive_end)
+            SELECT tenant,$3,slot,$4,$5::date,$6::date,$7,$8::time,$9::time
+            FROM fleet_vehicles WHERE tenant=$1 AND id=$2
+            ON CONFLICT DO NOTHING RETURNING id`, [tenant,vehicle,a.id,a.destination,a.starts,a.ends,
+            a.reference,a.reference.length ? a.begins : "00:00",a.reference.length ? a.until : "24:00"]).length == 1;
     }
 
     bool cancel(string tenant, string vehicle, string id, string destination) {
         return db.scopedQuery(tenant, `UPDATE fleet_assignments a SET cancelled=true
             FROM fleet_vehicles v WHERE v.tenant=$1 AND v.id=$2 AND a.tenant=v.tenant AND a.slot=v.slot
-              AND a.id=$3 AND a.destination=$4 AND NOT a.cancelled RETURNING a.id`,
+              AND a.id=$3 AND a.destination=$4 AND a.loan_id IS NULL AND NOT a.cancelled RETURNING a.id`,
             [tenant,vehicle,id,destination]).length == 1;
     }
 
@@ -54,6 +61,23 @@ final class PostgresFleet : FleetStore {
             ORDER BY returned IS NULL DESC,issued DESC,id LIMIT 25`, [tenant,vehicle]))
             rows ~= PlateLoan(r[0],r[1],r[2],r[3],r[4]);
         return rows;
+    }
+
+    bool dispatch(string tenant, string vehicle, string destination, string drive, PlateLoan loan) {
+        return db.scopedQuery(tenant, `WITH booking AS (
+            SELECT a.id,a.drive_ref FROM fleet_assignments a JOIN fleet_vehicles v USING(tenant,slot)
+            WHERE a.tenant=$1 AND v.id=$2 AND a.destination=$3 AND a.id=$4 AND a.drive_ref<>''
+              AND NOT a.cancelled AND a.loan_id IS NULL
+              AND tsrange(a.starts+a.drive_start,a.ends+a.drive_end,'[)') @> (statement_timestamp() AT TIME ZONE 'UTC')
+            FOR UPDATE OF a
+        ), issued AS (
+            INSERT INTO fleet_plate_loans(tenant,vehicle,id,plate,trip)
+            SELECT $1,$2,$5,$6,drive_ref FROM booking
+            ON CONFLICT DO NOTHING RETURNING id
+        )
+        UPDATE fleet_assignments a SET loan_id=issued.id FROM issued
+        WHERE a.tenant=$1 AND a.id=$4 RETURNING a.id`,
+            [tenant,vehicle,destination,drive,loan.id,loan.plate]).length == 1;
     }
 
     bool issuePlate(string tenant, string vehicle, PlateLoan loan) {

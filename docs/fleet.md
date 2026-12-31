@@ -13,11 +13,11 @@ select an active destination organization to reserve the vehicle.
 Cancellation releases the entire period and retains the record.
 
 Dealer plate loans are independent of permanent vehicle plates and
-organization bookings. Historical imports and trip scheduling are outside this workflow.
+organization bookings. Use the test drive booking below to link a loan to a reservation.
 
 ## Deployment and permissions
 
-Migrate PostgreSQL to 053 with the schema owner and reapply
+Migrate PostgreSQL to 054 with the schema owner and reapply
 `scripts/postgres-runtime-grants.sql` before using a restricted runtime.
 The fleet module requires PostgreSQL. SQLite returns HTTP 409 with
 `postgres_required`. The exclusion constraint uses built-in range types
@@ -55,7 +55,7 @@ Open Fleet, choose a vehicle in the availability panel and review the service
 list below it. The list shows the evaluation date in UTC. Reload to refresh.
 The owning organization's `fleet.vehicles.read` permission controls visibility.
 Grant `fleet.service.manage` in the same scope to create and finish entries.
-The module must be enabled. Schema 053 and updated runtime grants are required.
+The module must be enabled. Schema 054 and updated runtime grants are required.
 
 - Give an inspection a reference and due date. Record a pass or failure once.
   A failed inspection remains visible. Plan a separate follow-up when needed.
@@ -120,7 +120,7 @@ Optional fields for POST `/service` are as follows.
 
 Enter a day interval when planning maintenance or send `"repeatDays":"30"`
 in POST `/service`. Use a decimal string from 1 to 3650. An empty or omitted
-interval keeps a one-time appointment, including all pre-053 entries.
+interval keeps a one-time appointment, including all pre-052 entries.
 
 On completion, the next due date is the UTC completion date plus that
 interval, even for early or late service. If a meter interval is present,
@@ -162,3 +162,32 @@ existing roles after migration and assign the new permission as needed.
 PostgreSQL permits one open loan per normalized plate and one per vehicle
 within a tenant. A collision returns HTTP 409 without disclosing the
 other vehicle. A return releases both keys and retains the loan history.
+
+## Test drives
+
+Choose a vehicle and check the calendar. The test drive form also appears
+when part of the day is booked. Enter the destination organization, a
+short trip reference, date and times in UTC. Use a booking code to avoid
+storing driver details. The end time is exclusive. A 09:00–10:00 drive
+allows another at 10:00. An ordinary assignment still blocks every minute
+of every included day. Both use the same PostgreSQL exclusion constraint.
+
+- POST `/drives` with `{"vehicle":"<id>","destination":"depot","reference":"T-18","date":"2028-07-14","begins":"09:00","until":"10:00"}`.
+  Use a single UTC day, HH:MM and 1–80 UTF-8 bytes for the reference.
+  The API accepts 24:00 as the end of day. Expired windows are rejected.
+  Booking and cancellation use the same scopes as ordinary assignments.
+- GET `/assignments` lists matching bookings. Readers without scheduling
+  permission for both organizations see only the occupied calendar dates.
+  Refresh during the window to issue a plate from the booking.
+- POST `/drives/issue` with `{"vehicle":"<id>","destination":"depot","id":"<booking id>","plate":"B-06 123"}`.
+  This requires scheduling permission and `fleet.plates.manage` on the
+  vehicle. The server checks the current UTC window, locks the booking
+  and links the new loan to it atomically. The plate is allocated at
+  handover. There is no advance plate reservation.
+- Use the dealer plate return action to close the loan. The booking keeps
+  its original time window and shows the returned status. Before issue,
+  use `/cancel` to release the time slot. Once linked, a booking cannot be
+  cancelled or used for another issue. Loan return is always explicit.
+
+Schema 054 rebuilds the assignment exclusion constraint. Allow for a table
+lock during migration and reapply the runtime grants before starting the app.

@@ -19,6 +19,8 @@ struct Vehicle {
 }
 struct Assignment {
     string id, destination, starts, ends;
+    string reference, begins, until, loanState, plate;
+    bool canIssue;
 }
 
 private void checkDates(string starts, string ends) {
@@ -77,6 +79,7 @@ private string plateKey(string input) {
 
 interface FleetStore {
     PlateLoan[] loans(string tenant, string vehicle);
+    bool dispatch(string tenant, string vehicle, string destination, string drive, PlateLoan loan);
     bool issuePlate(string tenant, string vehicle, PlateLoan loan);
     bool returnPlate(string tenant, string vehicle, string id);
     Meter[] meters(string tenant, string vehicle);
@@ -114,6 +117,17 @@ final class FleetService {
         foreach (c; trip) if (c < 32 || c == 127) throw new InvalidFleet;
         auto loan = PlateLoan(randomUUID().toString(),plateKey(plate),trip);
         if (!store.issuePlate(tenant,vehicle,loan)) throw new FleetConflict("plate_unavailable");
+        return loan.id;
+    }
+
+    string dispatch(string key, string vehicle, string destination, string drive, string plate) {
+        auto tenant = authorize(key,vehicle,destination);
+        bool allowed;
+        plateScope(key,vehicle,allowed);
+        if (!allowed) throw new FleetDenied;
+        if (!drive.length || drive.canFind('\0')) throw new InvalidFleet;
+        auto loan = PlateLoan(randomUUID().toString(),plateKey(plate));
+        if (!store.dispatch(tenant,vehicle,destination,drive,loan)) throw new FleetConflict("drive_unavailable");
         return loan.id;
     }
 
@@ -261,12 +275,18 @@ final class FleetService {
         auto r = resolve(f, vehicle);
         checkDates(starts, ends);
         auto result = store.overlaps(f.tenant, r.id, starts, ends);
-        foreach (ref a; result)
-            if (!f.allows(Resource(f.tenant, a.destination))) {
+        auto manage = access.filter(token,"fleet.assignments.manage");
+        auto plates = access.filter(token,"fleet.plates.manage");
+        foreach (ref a; result) {
+            auto target = Resource(f.tenant, a.destination);
+            if (!f.allows(target) || (a.reference.length && (!manage.allows(r) || !manage.allows(target)))) {
                 // A hidden destination still blocks the vehicle.
-                a.destination = "";
-                a.id = "";
+                a = Assignment("","",a.starts,a.ends);
+            } else if (a.reference.length) {
+                if (!plates.allows(r)) a.plate = "";
+                else a.canIssue = !a.loanState.length;
             }
+        }
         return result;
     }
 
@@ -278,6 +298,19 @@ final class FleetService {
         if (!destination.length || !f.allows(target) || !write.allows(owner) || !write.allows(target))
             throw new FleetDenied;
         return f.tenant;
+    }
+
+    Assignment planDrive(string token, string vehicle, Assignment a, Date today, string now) {
+        a.reference = a.reference.strip;
+        if (!a.reference.length || a.reference.length > 80 || a.starts != a.ends ||
+            a.starts < today.toISOExtString() || (a.starts == today.toISOExtString() && a.until <= now) ||
+            a.begins >= a.until) throw new InvalidFleet;
+        foreach (c; a.reference) if (c < 32 || c == 127) throw new InvalidFleet;
+        foreach (t; [a.begins,a.until]) {
+            if (t.length != 5 || t[2] != ':' || t[3] > '5' || t > "24:00") throw new InvalidFleet;
+            foreach (i,c; t) if (i != 2 && (c < '0' || c > '9')) throw new InvalidFleet;
+        }
+        return assign(token,vehicle,a);
     }
 
     Assignment assign(string token, string vehicle, Assignment a) {
