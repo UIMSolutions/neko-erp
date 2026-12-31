@@ -142,7 +142,7 @@ final class Postgres : UnitOfWork {
             query("SELECT pg_advisory_xact_lock(70408001)::text");
             query("CREATE TABLE IF NOT EXISTS neko_schema_migrations(version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
             auto versions=query("SELECT version FROM neko_schema_migrations ORDER BY version");
-            enforce(versions.length<=54,"unsupported_schema_version");
+            enforce(versions.length<=55,"unsupported_schema_version");
             foreach(i,row;versions) enforce(to!int(row[0])==i+1,"invalid_schema_history");
             if(versions.length<1) { script(readText("migrations/postgresql/001_initial.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(1)"); }
             if(versions.length<2) { script(readText("migrations/postgresql/002_outbox.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(2)"); }
@@ -198,11 +198,12 @@ final class Postgres : UnitOfWork {
             if(versions.length<52) { script(readText("migrations/postgresql/052_fleet_recurrence.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(52)"); }
             if(versions.length<53) { script(readText("migrations/postgresql/053_dealer_plates.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(53)"); }
             if(versions.length<54) { script(readText("migrations/postgresql/054_test_drives.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(54)"); }
+            if(versions.length<55) { script(readText("migrations/postgresql/055_plate_stock.sql")); query("INSERT INTO neko_schema_migrations(version) VALUES(55)"); }
         });
     }
     void checkSchema() {
         auto v=query("SELECT version FROM neko_schema_migrations ORDER BY version");
-        enforce(v.length==54,"migration_required");
+        enforce(v.length==55,"migration_required");
         foreach(i,row;v) enforce(to!int(row[0])==i+1,"invalid_schema_history");
     }
 }

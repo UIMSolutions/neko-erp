@@ -370,7 +370,20 @@ async function mountFleet(run){
  const vehicles=data.items||[],org=id=>id||'—';
  const today=new Date(),date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  let selected=vehicles[0]?.id,seq=0;
+ let inventory=null;
+ function updateDrivePlates(){
+  const input=$('drivePlate');
+  if(!input)return;
+  const before=input.value;
+  const entries=inventory?.filter(p=>['available','reserved'].includes(p.status))||[];
+  input.parentElement.hidden=input.disabled=!inventory;
+  input.innerHTML=options([['',tr('Ohne Vorabreservierung','No advance reservation')],
+   ...entries.map(p=>[p.plate,p.plate+(p.status==='reserved'?tr(' · weitere Termine',' · other bookings'):'')])]);
+  if(entries.some(p=>p.plate===before))input.value=before;
+ }
  async function loadService(panel,vehicle){
+  inventory=null;
+  updateDrivePlates();
   const current=()=>run===renderId&&panel.isConnected&&$('fleetVehicle').value===vehicle;
   panel.replaceChildren();
   const view=document.createElement('section');
@@ -395,13 +408,46 @@ async function mountFleet(run){
    section.className='border-bottom pb-3 mb-3';
    view.prepend(section);
    section.innerHTML=`<h3>${tr('Händlerkennzeichen','Dealer plates')}</h3>`;
+   inventory=info.stock||[];
+   updateDrivePlates();
+   const states={available:tr('Frei','Available'),reserved:tr('Reserviert','Reserved'),
+    issued:tr('Ausgegeben','Issued'),disabled:tr('Gesperrt','Disabled')};
+   section.insertAdjacentHTML('beforeend',`<form id="stockForm" class="d-flex gap-2 align-items-end mb-3">
+    <label>${tr('Bestand der Organisation','Organization inventory')}
+     <input class="form-control" name="plate" required maxlength="48"></label>
+    <button class="btn btn-outline-primary">${tr('Aufnehmen','Register')}</button>
+    </form><div id="stockList" class="mb-3" aria-live="polite"></div>`);
+   const register=$('stockForm');
+   register.onsubmit=e=>{
+    e.preventDefault();
+    const plate=register.elements.plate.value;
+    if(live()&&confirm(plate+' · '+tr('Aufnehmen?','Register?')))
+     submitLoan(register.querySelector('button'),'/stock',{plate,action:'register'});
+   };
+   for(const p of inventory){
+    const row=document.createElement('div');
+    row.className='d-flex justify-content-between align-items-center border-bottom py-1';
+    row.textContent=p.plate+' · '+states[p.status];
+    if(['available','disabled'].includes(p.status)){
+     const action=p.status==='disabled'?'enable':'disable';
+     const button=document.createElement('button');
+     button.className='btn btn-sm btn-outline-secondary';
+     button.textContent=action==='enable'?tr('Freigeben','Enable'):tr('Sperren','Disable');
+     button.onclick=()=>{
+      if(live()&&confirm(p.plate+' · '+button.textContent+'?'))
+       submitLoan(button,'/stock',{plate:p.plate,action});
+     };
+     row.append(button);
+    }
+    $('stockList').append(row);
+   }
    const loans=info.loans||[];
    const open=loans.find(l=>!l.returned);
    async function submitLoan(button,path,data){
     await save(button,async()=>{
      try{
       await api('fleet/plates'+path,{vehicle,...data});
-      if(live()&&path)panel.dispatchEvent(new Event('plateReturned'));
+      if(live()&&path==='/return')panel.dispatchEvent(new Event('plateReturned'));
      }
      finally{if(live())await loadService(panel,vehicle);}
     });
@@ -421,7 +467,9 @@ async function mountFleet(run){
    }else{
     section.insertAdjacentHTML('beforeend',`<form id="plateForm">
      <label for="dealerPlate">${tr('Kennzeichen','Plate number')}</label>
-     <input id="dealerPlate" name="plate" class="form-control mb-2" required maxlength="48">
+     <select id="dealerPlate" name="plate" class="form-select mb-2" required>
+      ${options([['',tr('Freies Kennzeichen wählen','Select available plate')],...inventory.filter(p=>p.status==='available').map(p=>[p.plate,p.plate])])}
+     </select>
      <label for="plateTrip">${tr('Fahrtreferenz (optional)','Trip reference (optional)')}</label>
      <input id="plateTrip" name="trip" class="form-control mb-2" maxlength="80">
      <button class="btn btn-primary">${tr('Kennzeichen ausgeben','Issue plate')}</button></form>`);
@@ -610,6 +658,8 @@ async function mountFleet(run){
    'Maintenance remains open. Next date conflicts or meter limit exceeded.');
   if(err.message==='drive_unavailable')return tr('Ausgabe nur während der Probefahrt mit freiem Fahrzeug und Kennzeichen möglich.',
    'Issue requires an active test drive window, available vehicle and plate.');
+  if(err.message==='stock_conflict')return tr('Kennzeichen bereits erfasst, vergeben oder reserviert.','Plate already registered, issued or reserved.');
+  if(err.message==='reservation_conflict')return tr('Fahrzeug oder Kennzeichen für diesen Zeitraum nicht verfügbar.','Vehicle or plate unavailable for this window.');
   if(err.message==='plate_unavailable')return tr('Kennzeichen oder Fahrzeug bereits belegt.','Plate or vehicle already in use.');
   if(err.message==='loan_not_open')return tr('Ausgabe nicht mehr offen.','Loan is no longer open.');
   if(err.message==='meter_required')return tr('Zuerst den Zählerstand erfassen.','Record a reading first.');
@@ -697,8 +747,11 @@ async function mountFleet(run){
        <input class="form-control" type="time" required name="begins" value="09:00"></label>
        <label class="col">${tr('Bis','Until')} (UTC)
        <input class="form-control" type="time" required name="until" value="10:00"></label></div>
+      <label hidden>${tr('Händlerkennzeichen vorab reservieren','Reserve dealer plate')}
+       <select class="form-select mb-2" name="plate" id="drivePlate"></select></label>
       <button class="btn btn-primary">${tr('Probefahrt buchen','Book test drive')}</button></form>`;
      const form=$('driveForm');
+     updateDrivePlates();
      form.onsubmit=e=>{
       e.preventDefault();
       if(!current())return;
@@ -706,6 +759,8 @@ async function mountFleet(run){
       save(form.querySelector('button'),async()=>{
        await api('fleet/drives',{vehicle:vehicle.id,...data});
        if(current()){
+        if(data.plate)await loadService(panel,vehicle.id);
+        if(!current())return;
         $('fleetStart').value=$('fleetEnd').min=$('fleetEnd').value=data.date;
         await refresh();
        }
@@ -731,13 +786,13 @@ async function mountFleet(run){
       row.textContent=a.starts+' – '+a.ends+' · '+org(a.destination);
       if(a.reference){
        row.textContent=[tr('Probefahrt','Test drive'),a.reference,a.starts,a.begins+' – '+a.until+' UTC',org(a.destination),
-        a.plate,a.loanState==='issued'?tr('Ausgegeben','Issued'):a.loanState==='returned'?tr('Zurückgegeben','Returned'):''].filter(Boolean).join(' · ');
+        a.plate,a.loanState==='issued'?tr('Ausgegeben','Issued'):a.loanState==='returned'?tr('Zurückgegeben','Returned'):a.plate?tr('Reserviert','Reserved'):''].filter(Boolean).join(' · ');
        const utc=new Date().toISOString();
        if(a.canIssue&&a.starts===utc.slice(0,10)&&a.begins<=utc.slice(11,16)&&utc.slice(11,16)<a.until){
         const issue=document.createElement('form');
         issue.className='d-flex gap-2 mt-2';
         issue.innerHTML=`<label>${tr('Händlerkennzeichen im Fahrtzeitraum','Dealer plate during trip window')}
-         <input name="plate" required maxlength="48" class="form-control"></label>
+         <input name="plate" required maxlength="48" class="form-control" value="${esc(a.plate)}" ${a.plate?'readonly':''}></label>
          <button class="btn btn-outline-primary align-self-end">${tr('Ausgeben','Issue')}</button>`;
         issue.onsubmit=e=>{
          e.preventDefault();
@@ -759,7 +814,10 @@ async function mountFleet(run){
        button.onclick=()=>{
         if(!confirm(a.reference?tr('Probefahrt stornieren?','Cancel test drive?'):tr('Gesamte Zuordnung stornieren?','Cancel the entire assignment?')))return;
         save(button,async()=>{
-         try{await api('fleet/cancel',{vehicle:vehicle.id,id:a.id,destination:a.destination});}
+         try{
+          await api('fleet/cancel',{vehicle:vehicle.id,id:a.id,destination:a.destination});
+          if(current()&&a.plate)await loadService(panel,vehicle.id);
+         }
          finally{if(current())await refresh();}
         });
        };

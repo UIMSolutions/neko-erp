@@ -48,7 +48,7 @@ private JSONValue dto(Assignment a) {
 }
 
 void registerFleet(URLRouter router, IdentityService iam, AuditService audit, FleetService service) {
-    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter", "POST plates", "POST plates/return", "POST drives", "POST drives/issue"]) {{
+    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter", "POST plates", "POST plates/return", "POST drives", "POST drives/issue", "POST plates/stock"]) {{
         import std.string : split;
         enum parts = route.split(" ");
         audited(router, iam, audit, parts[0], "/api/v1/fleet/" ~ parts[1], (HTTPServerRequest req, HTTPServerResponse res) {
@@ -56,7 +56,11 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
             if (!iam.principal(k).length) return send(res, JSONValue(["error":"unauthorized"]), 401);
             if (service is null) return send(res, JSONValue(["error":"postgres_required"]), 409);
             try {
-                static if (route == "POST plates" || route == "POST plates/return") {
+                static if (route == "POST plates/stock") {
+                    auto j = requestJson(req);
+                    service.manageStock(k,j["vehicle"].str,j["plate"].str,j["action"].str);
+                    send(res,JSONValue(["status":"updated"]));
+                } else static if (route == "POST plates" || route == "POST plates/return") {
                     auto j = requestJson(req);
                     static if (route == "POST plates") {
                         auto id = service.issuePlate(k,j["vehicle"].str,j["plate"].str,
@@ -71,10 +75,13 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                     res.headers["Cache-Control"] = "no-store";
                     static if (route == "GET service") {
                         bool writable, plateManager;
-                        JSONValue[] loans;
-                        foreach (loan; service.loans(k,req.query.get("vehicle",""),plateManager))
+                        JSONValue[] loans, inventory;
+                        StockPlate[] stock;
+                        foreach (loan; service.loans(k,req.query.get("vehicle",""),plateManager,stock))
                             loans ~= JSONValue(["id":loan.id,"plate":loan.plate,"trip":loan.trip,
                                 "issued":loan.issued,"returned":loan.returned]);
+                        foreach (item; stock)
+                            inventory ~= JSONValue(["plate":item.plate,"status":item.status]);
                         JSONValue[] items, readings;
                         Meter[] meters;
                         foreach (entry; service.entries(k,req.query.get("vehicle",""),writable,meters))
@@ -82,7 +89,7 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                         foreach (m; meters)
                             readings ~= JSONValue(["unit":m.unit,"value":m.value,"recorded":m.recorded]);
                         send(res, JSONValue(["items":JSONValue(items),"meters":JSONValue(readings),"writable":JSONValue(writable),
-                            "plateManager":JSONValue(plateManager),"loans":JSONValue(loans),
+                            "stock":JSONValue(inventory),"plateManager":JSONValue(plateManager),"loans":JSONValue(loans),
                             "asOf":JSONValue(today.toISOExtString())]));
                     } else {
                         auto j = requestJson(req);
@@ -123,6 +130,7 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                     } else static if (route == "POST drives") {
                         auto a = Assignment("",j["destination"].str,j["date"].str,j["date"].str,
                             j["reference"].str,j["begins"].str,j["until"].str);
+                        a.plate = "plate" in j ? j["plate"].str : "";
                         import std.datetime : TimeOfDay;
                         auto now = Clock.currTime(UTC());
                         send(res,dto(service.planDrive(k,j["vehicle"].str,a,cast(Date) now,

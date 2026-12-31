@@ -14,6 +14,7 @@ if not os.environ.get('NEKO_PG_DSN'):
     call('fleet/service?vehicle=x', token=admin, expected=409)
     call('fleet/meter', {}, admin, 409)
     call('fleet/plates',{},admin,409)
+    call('fleet/plates/stock',{},admin,409)
     call('fleet/drives',{},admin,409)
     raise SystemExit
 
@@ -216,7 +217,26 @@ call(issue,dict(loan,vehicle=office['id']),dealer,403)
 for bad in ('---','<abc>','A'*17):
     call(issue,dict(loan,plate=bad),dealer,422)
 call(issue,dict(loan,trip='A'*81),dealer,422)
+stock = 'fleet/plates/stock'
+reg = dict(vehicle=v['id'],plate=loan['plate'],action='register')
+call(issue,loan,dealer,409)
+call(stock,reg,read_key,403)
+call(stock,reg,mechanic,403)
+call(stock,reg,y,403)
+call(stock,dict(reg,vehicle=office['id']),dealer,403)
+call(stock,reg,dealer)
+call(stock,dict(reg,plate='MÜ06123'),dealer,409)
+call(stock,dict(reg,vehicle=other['id']),y)
+call(stock,dict(reg,plate='B-06199'),dealer)
+call(stock,dict(reg,plate='B-06124'),dealer)
+assert not call(query,token=read_key)['stock']
+assert not call(service+'?vehicle='+office['id'],token=x)['stock']
+call(issue,dict(loan,vehicle=office['id']),x,409)
+call(stock,dict(reg,action='disable'),dealer)
+call(issue,loan,dealer,409)
+call(stock,dict(reg,action='enable'),dealer)
 ticket = call(issue,loan,dealer,201)
+call(stock,dict(reg,action='disable'),dealer,409)
 info = call(query,token=dealer)
 assert info['plateManager'] and info['loans'][0]['plate']=='MÜ06123'
 assert info['loans'][0]['trip']==loan['trip'] and not info['loans'][0]['returned']
@@ -266,14 +286,54 @@ for item in (booked,adjacent):
 call(assignments,whole,x,201)
 call(drives,drive,planner,409)
 
+# Reserve independently of the vehicle exclusion. Adjacent windows can share a plate.
+later = (date.fromisoformat(day)+timedelta(days=1)).isoformat()
+future = dict(drive,date=later,plate='b-06 199')
+call(drives,future,planner,403)
+call(drives,dict(future,plate='MÜ06123'),x,409)
+call(drives,dict(future,plate='UNKNOWN'),x,409)
+competitors = [future,dict(future,vehicle=second['id'],plate='B06199')]
+with ThreadPoolExecutor(max_workers=2) as pool:
+    codes=list(pool.map(lambda d: attempt(0,drives,d),competitors))
+assert sorted(codes)==[201,409], codes
+winner = competitors[codes.index(201)]['vehicle']
+def drive_rows(vehicle):
+    return call(assignments+'?vehicle='+vehicle+'&starts='+later+'&ends='+later,token=x)['items']
+reserved, = drive_rows(winner)
+assert reserved['plate']=='B06199'
+assert not drive_rows(competitors[codes.index(409)]['vehicle'])
+assert any(p==dict(plate='B06199',status='reserved') for p in call(query,token=dealer)['stock'])
+call(stock,dict(reg,plate='B06199',action='disable'),dealer,409)
+call(issue,dict(loan,plate='B06199'),dealer,409)
+adj = call(drives,dict(future,begins='10:00',until='11:00'),x,201)
+for car,item in [(winner,reserved),(v['id'],adj)]:
+    call(cancel,dict(vehicle=car,destination='depot',id=item['id']),x)
+assert any(p==dict(plate='B06199',status='available') for p in call(query,token=dealer)['stock'])
+
+# A direct loan and advance reservation cannot both win.
+with ThreadPoolExecutor(max_workers=2) as pool:
+    race=list(pool.map(lambda op: attempt(0,*op),[(drives,future),(issue,dict(loan,plate='B06199'))]))
+assert sorted(race)==[201,409], race
+if race[0]==201:
+    call(cancel,dict(vehicle=v['id'],destination='depot',id=drive_rows(v['id'])[0]['id']),x)
+else:
+    call(give_back,dict(receipt,id=call(query,token=dealer)['loans'][0]['id']),dealer)
+
 # Only a live booking with both permissions can issue a linked dealer plate.
-active = call(drives,dict(drive,date=today,begins='00:00',until='24:00'),planner,201)
+active = call(drives,dict(drive,date=today,begins='00:00',until='24:00',plate='B06199'),x,201)
 link['id']=active['id']
+call(give_back,dict(vehicle=second['id'],id=call(service+'?vehicle='+second['id'],token=dealer)['loans'][0]['id']),dealer)
+walk_in = call(drives,dict(drive,vehicle=second['id'],date=today,begins='00:00',until='24:00'),planner,201)
+walk_link = dict(link,vehicle=second['id'],id=walk_in['id'])
+call(dispatch,walk_link,x,409)
+walk_loan = call(dispatch,dict(walk_link,plate='B06124'),x,201)
+call(give_back,dict(vehicle=second['id'],id=walk_loan['id']),dealer)
 call(dispatch,link,planner,403)
 call(dispatch,link,dealer,403)
 call(dispatch,link,y,403)
 call(dispatch,dict(link,destination='office'),x,409)
 call(dispatch,dict(link,plate='MÜ06123'),x,409)
+call(dispatch,dict(link,plate='B06124'),x,409)
 with ThreadPoolExecutor(max_workers=2) as pool:
     assert sorted(pool.map(lambda i: attempt(i,dispatch,link),range(2)))==[201,409]
 issued = call(query,token=dealer)['loans'][0]
@@ -289,4 +349,5 @@ call(query, token=x, expected=403)
 call(vehicles, token=x, expected=403)
 call(assignments, data, x, 403)
 call(issue,loan,dealer,403)
+call(stock,reg,dealer,403)
 print('Fleet permissions, isolation, inclusive dates, concurrent reservations and cancellation passed')
