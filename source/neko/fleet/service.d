@@ -55,7 +55,30 @@ private long number(string value) {
     return value.to!long;
 }
 
+struct PlateLoan {
+    string id, plate, trip, issued, returned;
+}
+
+private string plateKey(string input) {
+    import std.uni : toUpper;
+    if (input.length > 48) throw new InvalidFleet;
+    string key;
+    size_t count;
+    foreach (dchar c; input) {
+        if (c == ' ' || c == '-') continue;
+        if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') &&
+            !(c >= '0' && c <= '9') && !"ÄÖÜäöü"d.canFind(c)) throw new InvalidFleet;
+        key ~= c.toUpper;
+        ++count;
+    }
+    if (count < 2 || count > 16) throw new InvalidFleet;
+    return key;
+}
+
 interface FleetStore {
+    PlateLoan[] loans(string tenant, string vehicle);
+    bool issuePlate(string tenant, string vehicle, PlateLoan loan);
+    bool returnPlate(string tenant, string vehicle, string id);
     Meter[] meters(string tenant, string vehicle);
     bool record(string tenant, string vehicle, Meter meter);
     ServiceEntry[] entries(string tenant, string vehicle);
@@ -69,6 +92,39 @@ interface FleetStore {
 }
 
 final class FleetService {
+    private string plateScope(string key, string vehicle, out bool allowed) {
+        auto f = reader(key);
+        auto resource = resolve(f,vehicle);
+        allowed = access.filter(key,"fleet.plates.manage").allows(resource);
+        return f.tenant;
+    }
+
+    PlateLoan[] loans(string key, string vehicle, out bool allowed) {
+        auto tenant = plateScope(key,vehicle,allowed);
+        if (!allowed) return null;
+        return store.loans(tenant,vehicle);
+    }
+
+    string issuePlate(string key, string vehicle, string plate, string trip) {
+        bool allowed;
+        auto tenant = plateScope(key,vehicle,allowed);
+        if (!allowed) throw new FleetDenied;
+        trip = trip.strip;
+        if (trip.length > 80) throw new InvalidFleet;
+        foreach (c; trip) if (c < 32 || c == 127) throw new InvalidFleet;
+        auto loan = PlateLoan(randomUUID().toString(),plateKey(plate),trip);
+        if (!store.issuePlate(tenant,vehicle,loan)) throw new FleetConflict("plate_unavailable");
+        return loan.id;
+    }
+
+    void returnPlate(string key, string vehicle, string id) {
+        bool allowed;
+        auto tenant = plateScope(key,vehicle,allowed);
+        if (!allowed) throw new FleetDenied;
+        if (!id.length || id.canFind('\0')) throw new InvalidFleet;
+        if (!store.returnPlate(tenant,vehicle,id)) throw new FleetConflict("loan_not_open");
+    }
+
     private string serviceScope(string key, string vehicle, out bool writable) {
         auto f = reader(key);
         auto resource = resolve(f, vehicle);

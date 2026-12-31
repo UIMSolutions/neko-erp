@@ -390,6 +390,56 @@ async function mountFleet(run){
    <p>${esc(info.asOf)} UTC · ${tr('Termine sperren keine Buchungen.','Appointments do not block bookings.')}</p>
    <div id="meterList" class="mb-2"></div>
    <div id="careList" aria-live="polite"></div>`;
+  if(info.plateManager){
+   const section=document.createElement('section');
+   section.className='border-bottom pb-3 mb-3';
+   view.prepend(section);
+   section.innerHTML=`<h3>${tr('Händlerkennzeichen','Dealer plates')}</h3>`;
+   const loans=info.loans||[];
+   const open=loans.find(l=>!l.returned);
+   async function submitLoan(button,path,data){
+    await save(button,async()=>{
+     try{await api('fleet/plates'+path,{vehicle,...data});}
+     finally{if(live())await loadService(panel,vehicle);}
+    });
+   }
+   if(open){
+    const summary=document.createElement('p');
+    summary.id='activePlate';
+    summary.textContent=[open.plate,open.trip,open.issued+' UTC'].filter(Boolean).join(' · ');
+    const back=document.createElement('button');
+    back.id='returnPlate';
+    back.className='btn btn-outline-primary';
+    back.textContent=tr('Rückgabe erfassen','Record return');
+    back.onclick=()=>{
+     if(live()&&confirm(open.plate+' · '+back.textContent+'?'))submitLoan(back,'/return',{id:open.id});
+    };
+    section.append(summary,back);
+   }else{
+    section.insertAdjacentHTML('beforeend',`<form id="plateForm">
+     <label for="dealerPlate">${tr('Kennzeichen','Plate number')}</label>
+     <input id="dealerPlate" name="plate" class="form-control mb-2" required maxlength="48">
+     <label for="plateTrip">${tr('Fahrtreferenz (optional)','Trip reference (optional)')}</label>
+     <input id="plateTrip" name="trip" class="form-control mb-2" maxlength="80">
+     <button class="btn btn-primary">${tr('Kennzeichen ausgeben','Issue plate')}</button></form>`);
+    const issue=$('plateForm');
+    issue.onsubmit=e=>{
+     e.preventDefault();
+     const data=Object.fromEntries(new FormData(issue));
+     if(live()&&confirm(data.plate+' · '+tr('Ausgeben?','Issue?')))
+      submitLoan(issue.querySelector('button'),'',data);
+    };
+   }
+   const history=document.createElement('details');
+   history.id='plateHistory';
+   history.innerHTML=`<summary class="mt-2">${tr('Letzte Rückgaben','Recent returns')} (UTC)</summary>`;
+   for(const loan of loans.filter(l=>l.returned)){
+    const line=document.createElement('div');
+    line.textContent=[loan.plate,loan.trip,loan.issued+' → '+loan.returned].filter(Boolean).join(' · ');
+    history.append(line);
+   }
+   if(history.childElementCount>1)section.append(history);
+  }
   const units=options([['km',tr('Kilometer','Kilometres')],['h',tr('Betriebsstunden','Operating hours')]]);
   const meters=$('meterList');
   for(const m of info.meters||[]){
@@ -555,6 +605,8 @@ async function mountFleet(run){
  function message(err){
   if(err.message==='follow_up_conflict')return tr('Wartung bleibt offen. Folgetermin bereits belegt oder Zählergrenze überschritten.',
    'Maintenance remains open. Next date conflicts or meter limit exceeded.');
+  if(err.message==='plate_unavailable')return tr('Kennzeichen oder Fahrzeug bereits belegt.','Plate or vehicle already in use.');
+  if(err.message==='loan_not_open')return tr('Ausgabe nicht mehr offen.','Loan is no longer open.');
   if(err.message==='meter_required')return tr('Zuerst den Zählerstand erfassen.','Record a reading first.');
   if(err.message==='meter_not_increasing')return tr('Der neue Stand muss höher sein.','The new reading must be higher.');
   if(err.message==='duplicate_entry')return tr('Eintrag bereits vorhanden.','Entry already exists.');

@@ -39,7 +39,7 @@ private JSONValue dto(Assignment a) {
 }
 
 void registerFleet(URLRouter router, IdentityService iam, AuditService audit, FleetService service) {
-    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter"]) {{
+    static foreach (route; ["GET vehicles", "POST vehicles", "GET assignments", "POST assignments", "POST cancel", "GET service", "POST service", "POST finish", "POST meter", "POST plates", "POST plates/return"]) {{
         import std.string : split;
         enum parts = route.split(" ");
         audited(router, iam, audit, parts[0], "/api/v1/fleet/" ~ parts[1], (HTTPServerRequest req, HTTPServerResponse res) {
@@ -47,11 +47,25 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
             if (!iam.principal(k).length) return send(res, JSONValue(["error":"unauthorized"]), 401);
             if (service is null) return send(res, JSONValue(["error":"postgres_required"]), 409);
             try {
-                static if (route == "GET service" || route == "POST service" || route == "POST finish" || route == "POST meter") {
+                static if (route == "POST plates" || route == "POST plates/return") {
+                    auto j = requestJson(req);
+                    static if (route == "POST plates") {
+                        auto id = service.issuePlate(k,j["vehicle"].str,j["plate"].str,
+                            "trip" in j ? j["trip"].str : "");
+                        send(res, JSONValue(["id":id]),201);
+                    } else {
+                        service.returnPlate(k,j["vehicle"].str,j["id"].str);
+                        send(res, JSONValue(["status":"returned"]));
+                    }
+                } else static if (route == "GET service" || route == "POST service" || route == "POST finish" || route == "POST meter") {
                     auto today = cast(Date) Clock.currTime(UTC());
                     res.headers["Cache-Control"] = "no-store";
                     static if (route == "GET service") {
-                        bool writable;
+                        bool writable, plateManager;
+                        JSONValue[] loans;
+                        foreach (loan; service.loans(k,req.query.get("vehicle",""),plateManager))
+                            loans ~= JSONValue(["id":loan.id,"plate":loan.plate,"trip":loan.trip,
+                                "issued":loan.issued,"returned":loan.returned]);
                         JSONValue[] items, readings;
                         Meter[] meters;
                         foreach (entry; service.entries(k,req.query.get("vehicle",""),writable,meters))
@@ -59,6 +73,7 @@ void registerFleet(URLRouter router, IdentityService iam, AuditService audit, Fl
                         foreach (m; meters)
                             readings ~= JSONValue(["unit":m.unit,"value":m.value,"recorded":m.recorded]);
                         send(res, JSONValue(["items":JSONValue(items),"meters":JSONValue(readings),"writable":JSONValue(writable),
+                            "plateManager":JSONValue(plateManager),"loans":JSONValue(loans),
                             "asOf":JSONValue(today.toISOExtString())]));
                     } else {
                         auto j = requestJson(req);

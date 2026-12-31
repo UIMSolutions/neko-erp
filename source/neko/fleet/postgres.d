@@ -45,6 +45,29 @@ final class PostgresFleet : FleetStore {
             [tenant,vehicle,id,destination]).length == 1;
     }
 
+    PlateLoan[] loans(string tenant, string vehicle) {
+        PlateLoan[] rows;
+        foreach (r; db.scopedQuery(tenant, `SELECT id,plate,trip,
+            to_char(issued AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
+            coalesce(to_char(returned AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),'')
+            FROM fleet_plate_loans WHERE tenant=$1 AND vehicle=$2
+            ORDER BY returned IS NULL DESC,issued DESC,id LIMIT 25`, [tenant,vehicle]))
+            rows ~= PlateLoan(r[0],r[1],r[2],r[3],r[4]);
+        return rows;
+    }
+
+    bool issuePlate(string tenant, string vehicle, PlateLoan loan) {
+        return db.scopedQuery(tenant, `INSERT INTO fleet_plate_loans(tenant,vehicle,id,plate,trip)
+            VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+            [tenant,vehicle,loan.id,loan.plate,loan.trip]).length == 1;
+    }
+
+    bool returnPlate(string tenant, string vehicle, string id) {
+        return db.scopedQuery(tenant, `UPDATE fleet_plate_loans SET returned=clock_timestamp()
+            WHERE tenant=$1 AND vehicle=$2 AND id=$3 AND returned IS NULL RETURNING id`,
+            [tenant,vehicle,id]).length == 1;
+    }
+
     Meter[] meters(string tenant, string vehicle) {
         Meter[] rows;
         foreach (r; db.scopedQuery(tenant, `SELECT unit,reading,
