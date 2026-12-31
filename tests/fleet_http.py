@@ -13,6 +13,7 @@ if not os.environ.get('NEKO_PG_DSN'):
     assert call(vehicles, token=admin, expected=409)['error'] == 'postgres_required'
     call('fleet/service?vehicle=x', token=admin, expected=409)
     call('fleet/meter', {}, admin, 409)
+    call('fleet/plates',{},admin,409)
     raise SystemExit
 
 a, b = ['fleet-' + uuid.uuid4().hex[:8] for _ in range(2)]
@@ -199,8 +200,46 @@ large = call(service,dict(plan,reference='Overflow',repeatDays='5'),mechanic,201
 call(meter,dict(reading,value='999999999'),mechanic,201)
 assert call(finish,dict(done,id=large['id']),mechanic,409)['error']=='follow_up_conflict'
 assert not series('Overflow')[0]['outcome']
+# Loan history and mutations require an independent, organization-scoped permission.
+issue, give_back = 'fleet/plates', 'fleet/plates/return'
+call('roles',dict(id='dealer',permissions=['fleet.vehicles.read','fleet.plates.manage'],scope='own'),x)
+call('users',dict(id='dealer',password=pw,roles=['dealer'],organization='depot',active=True),x)
+dealer = login(a,'dealer')
+assert not call(query,token=dealer)['writable']
+office = call(vehicles,dict(body,number='VAN3',organization='office'),x,201)
+loan = dict(vehicle=v['id'],plate=' mü-06 123 ',trip='Drive A')
+call(issue,loan,read_key,403)
+call(issue,loan,mechanic,403)
+call(issue,loan,y,403)
+call(issue,dict(loan,vehicle=office['id']),dealer,403)
+for bad in ('---','<abc>','A'*17):
+    call(issue,dict(loan,plate=bad),dealer,422)
+call(issue,dict(loan,trip='A'*81),dealer,422)
+ticket = call(issue,loan,dealer,201)
+info = call(query,token=dealer)
+assert info['plateManager'] and info['loans'][0]['plate']=='MÜ06123'
+assert info['loans'][0]['trip']==loan['trip'] and not info['loans'][0]['returned']
+assert not call(query,token=mechanic)['loans']
+call(issue,dict(loan,vehicle=second['id'],plate='MÜ06123'),dealer,409)
+call(issue,dict(loan,plate='B-06124'),dealer,409)
+call(issue,dict(loan,vehicle=other['id']),y,201)
+receipt = dict(vehicle=v['id'],id=ticket['id'])
+call(give_back,receipt,read_key,403)
+call(give_back,receipt,y,403)
+call(give_back,dict(receipt,vehicle=second['id']),dealer,409)
+call(give_back,receipt,dealer)
+assert call(query,token=dealer)['loans'][0]['returned']
+with ThreadPoolExecutor(max_workers=2) as pool:
+    codes=sorted(pool.map(lambda i: attempt(i,issue,loan),range(2)))
+    assert codes==[201,409], codes
+call(give_back,receipt,dealer,409)
+current, previous = call(query,token=dealer)['loans']
+assert not current['returned'] and previous['id']==receipt['id']
+call(give_back,dict(receipt,id=current['id']),dealer)
+call(issue,dict(loan,vehicle=second['id']),dealer,201)
 call('modules', {'id':'fleet','enabled':False}, x)
 call(query, token=x, expected=403)
 call(vehicles, token=x, expected=403)
 call(assignments, data, x, 403)
+call(issue,loan,dealer,403)
 print('Fleet permissions, isolation, inclusive dates, concurrent reservations and cancellation passed')

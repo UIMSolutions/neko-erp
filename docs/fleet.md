@@ -12,12 +12,12 @@ Saturday unless another assignment starts then. Check availability and
 select an active destination organization to reserve the vehicle.
 Cancellation releases the entire period and retains the record.
 
-This is a new fleet workflow. It does not import historical data or
-implement dealer plate lending and test drives.
+Dealer plate loans are independent of permanent vehicle plates and
+organization bookings. Historical imports and trip scheduling are outside this workflow.
 
 ## Deployment and permissions
 
-Migrate PostgreSQL to 052 with the schema owner and reapply
+Migrate PostgreSQL to 053 with the schema owner and reapply
 `scripts/postgres-runtime-grants.sql` before using a restricted runtime.
 The fleet module requires PostgreSQL. SQLite returns HTTP 409 with
 `postgres_required`. The exclusion constraint uses built-in range types
@@ -55,7 +55,7 @@ Open Fleet, choose a vehicle in the availability panel and review the service
 list below it. The list shows the evaluation date in UTC. Reload to refresh.
 The owning organization's `fleet.vehicles.read` permission controls visibility.
 Grant `fleet.service.manage` in the same scope to create and finish entries.
-The module must be enabled. Schema 052 and updated runtime grants are required.
+The module must be enabled. Schema 053 and updated runtime grants are required.
 
 - Give an inspection a reference and due date. Record a pass or failure once.
   A failed inspection remains visible. Plan a separate follow-up when needed.
@@ -120,7 +120,7 @@ Optional fields for POST `/service` are as follows.
 
 Enter a day interval when planning maintenance or send `"repeatDays":"30"`
 in POST `/service`. Use a decimal string from 1 to 3650. An empty or omitted
-interval keeps a one-time appointment, including all pre-052 entries.
+interval keeps a one-time appointment, including all pre-053 entries.
 
 On completion, the next due date is the UTC completion date plus that
 interval, even for early or late service. If a meter interval is present,
@@ -135,3 +135,30 @@ A conflicting appointment or an out-of-range meter target returns HTTP 409
 returns HTTP 409 (`entry_not_open`). To finish without scheduling another
 appointment, select the end-series checkbox or send `"stopSeries":true`
 when completing a recurring entry.
+
+## Dealer plates
+
+Select a vehicle, enter a dealer plate and optionally add a trip reference.
+Confirm issue and record the return when the plate comes back. Issue and
+return use the server clock in UTC. A loan stays open until explicitly
+returned. The plate number is entered directly without a separate stock
+register. The reference does not create a test drive or reservation.
+
+Grant both `fleet.vehicles.read` and `fleet.plates.manage` in the vehicle's
+organization. Service management alone grants no plate access. Check
+existing roles after migration and assign the new permission as needed.
+
+- POST `/plates` with `{"vehicle":"<id>","plate":"B-06 123","trip":"T-17"}`
+  returns HTTP 201 and a loan `id`. The optional reference accepts up to
+  80 UTF-8 bytes. Spaces and hyphens are removed from the plate. The
+  remaining 2–16 characters may be ASCII letters, German umlauts or
+  digits and are stored in uppercase.
+- POST `/plates/return` with `{"vehicle":"<id>","id":"<loan id>"}`
+  closes only the specified open loan. Stale returns yield HTTP 409.
+- GET `/service?vehicle=<id>` includes `plateManager` and `loans`.
+  Only authorized managers receive loan data. The list includes at most
+  25 entries, open first, followed by recent loans in issue order.
+
+PostgreSQL permits one open loan per normalized plate and one per vehicle
+within a tenant. A collision returns HTTP 409 without disclosing the
+other vehicle. A return releases both keys and retains the loan history.
