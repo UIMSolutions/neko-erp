@@ -60,7 +60,7 @@ interface FleetStore {
     bool record(string tenant, string vehicle, Meter meter);
     ServiceEntry[] entries(string tenant, string vehicle);
     bool addEntry(string tenant, string vehicle, ServiceEntry entry);
-    bool finish(string tenant, string vehicle, string id, string outcome, string today, string[] results);
+    string finish(string tenant, string vehicle, string id, string outcome, string today, string[] results, bool stop, string nextId);
     Vehicle[] vehicles(string tenant, string id);
     bool create(string tenant, Vehicle v);
     Assignment[] overlaps(string tenant, string vehicle, string starts, string ends);
@@ -122,12 +122,17 @@ final class FleetService {
                 entry.limit = target.to!string;
             } else if (entry.interval.length || !number(entry.limit)) throw new InvalidFleet;
         } else if (entry.interval.length || entry.limit.length) throw new InvalidFleet;
+        if (entry.repeatDays.length) {
+            auto period = number(entry.repeatDays);
+            if (entry.kind != "maintenance" || period < 1 || period > 3650) throw new InvalidFleet;
+            entry.repeatDays = period.to!string;
+        }
         entry.id = randomUUID().toString();
         if (!store.addEntry(tenant,vehicle,entry)) throw new FleetConflict("duplicate_entry");
         return entry;
     }
 
-    void finish(string key, string vehicle, string id, string outcome, string today, string[] results) {
+    void finish(string key, string vehicle, string id, string outcome, string today, string[] results, bool stop) {
         bool writable;
         auto tenant = serviceScope(key, vehicle, writable);
         if (!writable) throw new FleetDenied;
@@ -137,7 +142,8 @@ final class FleetService {
         foreach (result; results) if (result != "passed" && result != "failed") throw new InvalidFleet;
         if (results.length && outcome != (results.canFind("failed") ? "failed" : "passed"))
             throw new InvalidFleet;
-        if (!store.finish(tenant, vehicle, id, outcome, today, results)) throw new FleetConflict("entry_not_open");
+        auto conflict = store.finish(tenant, vehicle, id, outcome, today, results, stop, randomUUID().toString());
+        if (conflict.length) throw new FleetConflict(conflict);
     }
 
     private FleetStore store;
@@ -249,6 +255,7 @@ struct ServiceEntry {
     string id, kind, reference, starts, ends, outcome, completed;
     string unit, interval, limit, current;
     string[] checklist, results;
+    string repeatDays, previousId;
 
     void attach(Meter[] meters) {
         foreach (m; meters) if (m.unit == unit) current = m.value;

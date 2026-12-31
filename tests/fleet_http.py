@@ -1,4 +1,5 @@
 """Only run on an isolated local database, including under the restricted runtime role."""
+from datetime import date, timedelta
 import os
 import pathlib
 from concurrent.futures import ThreadPoolExecutor
@@ -41,8 +42,8 @@ call(assignments, dict(data, starts='2028-03-01'), x, 422)
 call(assignments, dict(data, ends='2028-02-30'), x, 422)
 assert check(x, data['starts'], data['ends'])['available']
 
-def attempt(_):
-    req = urllib.request.Request(base + assignments, data=json.dumps(data).encode(),
+def attempt(_, route=assignments, payload=data):
+    req = urllib.request.Request(base + route, data=json.dumps(payload).encode(),
         headers={'Content-Type':'application/json', 'Authorization':'Bearer ' + x})
     try:
         with urllib.request.urlopen(req, timeout=15) as result:
@@ -159,6 +160,45 @@ call(finish,report,mechanic)
 saved = next(i for i in call(query,token=read_key)['items'] if i['id']==check['id'])
 assert saved['results']==report['results'] and saved['status']=='failed'
 call(meter,dict(reading,value='112'),mechanic,201)
+
+# A repeated completion must close the original and create exactly one successor.
+for bad in ('0','-1','1.5','3651'):
+    call(service,dict(plan,repeatDays=bad),mechanic,422)
+for invalid in (entry, warranty):
+    call(service,dict(invalid,repeatDays='30'),mechanic,422)
+cycle = call(service,dict(plan,reference='Filters',repeatDays='30'),mechanic,201)
+call(meter,dict(reading,value='150'),mechanic,201)
+done = dict(completion,id=cycle['id'],outcome='done')
+call(finish,done,read_key,403)
+call(finish,done,y,403)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    codes = sorted(pool.map(lambda i: attempt(i,finish,done),range(2)))
+    assert codes == [200,409], codes
+def series(name):
+    return [i for i in call(query,token=read_key)['items'] if i['reference']==name]
+child, original = series('Filters')
+assert original['outcome']=='done' and child['previousId']==cycle['id']
+assert child['limit']=='160' and child['interval']=='10' and child['unit']=='km'
+next_date = (date.fromisoformat(original['completed'])+timedelta(days=30)).isoformat()
+assert child['starts']==child['ends']==next_date and child['repeatDays']=='30'
+call(finish,dict(done,id=child['id'],stopSeries=True),mechanic)
+assert len(series('Filters'))==2 and all(i['outcome']=='done' for i in series('Filters'))
+
+# A duplicate future date must leave the original open. Ending the series is explicit.
+calendar = dict(entry,kind='maintenance',reference='Belts')
+first = call(service,dict(calendar,repeatDays='30'),mechanic,201)
+call(service,dict(calendar,starts=next_date,ends=next_date),mechanic,201)
+conflict = dict(done,id=first['id'])
+assert call(finish,conflict,mechanic,409)['error']=='follow_up_conflict'
+assert all(not i['outcome'] for i in series('Belts'))
+call(finish,dict(conflict,stopSeries=True),mechanic)
+plain = call(service,dict(calendar,reference='Timing',repeatDays='1'),mechanic,201)
+call(finish,dict(done,id=plain['id']),mechanic)
+assert series('Timing')[0]['previousId']==plain['id']
+large = call(service,dict(plan,reference='Overflow',repeatDays='5'),mechanic,201)
+call(meter,dict(reading,value='999999999'),mechanic,201)
+assert call(finish,dict(done,id=large['id']),mechanic,409)['error']=='follow_up_conflict'
+assert not series('Overflow')[0]['outcome']
 call('modules', {'id':'fleet','enabled':False}, x)
 call(query, token=x, expected=403)
 call(vehicles, token=x, expected=403)

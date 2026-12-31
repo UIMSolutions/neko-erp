@@ -17,7 +17,7 @@ implement dealer plate lending and test drives.
 
 ## Deployment and permissions
 
-Migrate PostgreSQL to 051 with the schema owner and reapply
+Migrate PostgreSQL to 052 with the schema owner and reapply
 `scripts/postgres-runtime-grants.sql` before using a restricted runtime.
 The fleet module requires PostgreSQL. SQLite returns HTTP 409 with
 `postgres_required`. The exclusion constraint uses built-in range types
@@ -55,7 +55,7 @@ Open Fleet, choose a vehicle in the availability panel and review the service
 list below it. The list shows the evaluation date in UTC. Reload to refresh.
 The owning organization's `fleet.vehicles.read` permission controls visibility.
 Grant `fleet.service.manage` in the same scope to create and finish entries.
-The module must be enabled. Schema 051 and updated runtime grants are required.
+The module must be enabled. Schema 052 and updated runtime grants are required.
 
 - Give an inspection a reference and due date. Record a pass or failure once.
   A failed inspection remains visible. Plan a separate follow-up when needed.
@@ -104,7 +104,7 @@ Optional fields for POST `/service` are as follows.
 - For maintenance, add `"unit":"km","interval":"5000"`. A current reading
   is required. At 32000 km this fixes the target at 37000 km. Reaching it
   makes the task due and passing it makes it overdue. The earlier of the
-  date and meter deadlines governs. Schedule each follow-up separately.
+  date and meter deadlines governs.
 - For warranty, add `"unit":"h","limit":"1500"`. Coverage expires at
   1500 hours or after the inclusive end date. Within the calendar period,
   a missing reading yields `unknown`. Limits and intervals are positive
@@ -115,3 +115,23 @@ Optional fields for POST `/service` are as follows.
   `"results":["passed","failed"],"outcome":"failed"`. Any failure
   requires a failed overall result. Without a list the original single
   outcome remains sufficient.
+
+### Recurring maintenance
+
+Enter a day interval when planning maintenance or send `"repeatDays":"30"`
+in POST `/service`. Use a decimal string from 1 to 3650. An empty or omitted
+interval keeps a one-time appointment, including all pre-052 entries.
+
+On completion, the next due date is the UTC completion date plus that
+interval, even for early or late service. If a meter interval is present,
+record the latest reading **before** completing the work. For example,
+completion at 32400 km with a 5000 km interval sets the next limit to
+37400 km. The earlier deadline still applies. No background job is required.
+
+POST `/finish` creates the next open entry and closes the previous one
+in one transaction. Each successor exposes its predecessor as `previousId`.
+A conflicting appointment or an out-of-range meter target returns HTTP 409
+(`follow_up_conflict`) and leaves the original open. A repeated completion
+returns HTTP 409 (`entry_not_open`). To finish without scheduling another
+appointment, select the end-series checkbox or send `"stopSeries":true`
+when completing a recurring entry.
