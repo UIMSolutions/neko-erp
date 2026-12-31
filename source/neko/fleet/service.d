@@ -77,7 +77,13 @@ private string plateKey(string input) {
     return key;
 }
 
+struct StockPlate {
+    string plate, status;
+}
+
 interface FleetStore {
+    StockPlate[] stock(string tenant, string vehicle);
+    bool manageStock(string tenant, string vehicle, string plate, string action);
     PlateLoan[] loans(string tenant, string vehicle);
     bool dispatch(string tenant, string vehicle, string destination, string drive, PlateLoan loan);
     bool issuePlate(string tenant, string vehicle, PlateLoan loan);
@@ -102,9 +108,19 @@ final class FleetService {
         return f.tenant;
     }
 
-    PlateLoan[] loans(string key, string vehicle, out bool allowed) {
+    void manageStock(string key, string vehicle, string plate, string action) {
+        bool allowed;
+        auto tenant = plateScope(key,vehicle,allowed);
+        if (!allowed) throw new FleetDenied;
+        if (!["register","disable","enable"].canFind(action)) throw new InvalidFleet;
+        if (!store.manageStock(tenant,vehicle,plateKey(plate),action))
+            throw new FleetConflict("stock_conflict");
+    }
+
+    PlateLoan[] loans(string key, string vehicle, out bool allowed, out StockPlate[] stock) {
         auto tenant = plateScope(key,vehicle,allowed);
         if (!allowed) return null;
+        stock = store.stock(tenant,vehicle);
         return store.loans(tenant,vehicle);
     }
 
@@ -316,8 +332,15 @@ final class FleetService {
     Assignment assign(string token, string vehicle, Assignment a) {
         auto tenant = authorize(token, vehicle, a.destination);
         checkDates(a.starts, a.ends);
+        if (a.plate.length) {
+            bool allowed;
+            plateScope(token,vehicle,allowed);
+            if (!allowed) throw new FleetDenied;
+            a.plate = plateKey(a.plate);
+        }
         a.id = randomUUID().toString();
-        if (!store.reserve(tenant, vehicle, a)) throw new FleetConflict("vehicle_unavailable");
+        if (!store.reserve(tenant, vehicle, a))
+            throw new FleetConflict(a.plate.length ? "reservation_conflict" : "vehicle_unavailable");
         return a;
     }
 

@@ -27,8 +27,9 @@ final class PostgresFleet : FleetStore {
         foreach (r; db.scopedQuery(tenant, `SELECT a.id,a.destination,to_char(a.starts,'YYYY-MM-DD'),to_char(a.ends,'YYYY-MM-DD'),
             a.drive_ref,left(a.drive_start::text,5),left(a.drive_end::text,5),
             CASE WHEN a.loan_id IS NULL THEN '' WHEN l.returned IS NULL THEN 'issued' ELSE 'returned' END,
-            coalesce(l.plate,'')
+            coalesce(l.plate,p.plate,'')
             FROM fleet_assignments a JOIN fleet_vehicles v USING(tenant,slot)
+            LEFT JOIN fleet_plate_stock p ON p.tenant=a.tenant AND p.slot=a.plate_slot
             LEFT JOIN fleet_plate_loans l ON l.tenant=a.tenant AND l.id=a.loan_id AND l.vehicle=v.id
             WHERE v.tenant=$1 AND v.id=$2 AND NOT a.cancelled
               AND a.starts <= $4::date AND a.ends >= $3::date ORDER BY a.starts,a.drive_start`, [tenant,vehicle,starts,ends]))
@@ -37,12 +38,63 @@ final class PostgresFleet : FleetStore {
         return rows;
     }
 
+    private enum stockStatus = `CASE WHEN NOT p.active THEN 'disabled'
+        WHEN EXISTS (SELECT 1 FROM fleet_plate_loans l WHERE l.tenant=p.tenant
+            AND l.plate=p.plate AND l.returned IS NULL) THEN 'issued'
+        WHEN EXISTS (SELECT 1 FROM fleet_assignments a WHERE a.tenant=p.tenant
+            AND a.plate_slot=p.slot AND NOT a.cancelled AND a.loan_id IS NULL
+            AND a.ends+a.drive_end > (statement_timestamp() AT TIME ZONE 'UTC')) THEN 'reserved'
+        ELSE 'available' END`;
+
+    StockPlate[] stock(string tenant, string vehicle) {
+        StockPlate[] result;
+        foreach (r; db.scopedQuery(tenant, `SELECT p.plate,` ~ stockStatus ~ `
+            FROM fleet_plate_stock p JOIN fleet_vehicles v USING(tenant,organization)
+            WHERE p.tenant=$1 AND v.id=$2 ORDER BY p.plate`, [tenant,vehicle]))
+            result ~= StockPlate(r[0],r[1]);
+        return result;
+    }
+
+    // Acquire the stock lock before reading availability in a fresh READ COMMITTED
+    // statement. Direct lending, dispatch, scheduling and retirement share this lock.
+    private bool withPlate(string tenant, string vehicle, string plate, bool delegate(string,string) work) {
+        bool ok;
+        db.transaction({
+            auto row = db.scopedQuery(tenant, `SELECT p.slot FROM fleet_plate_stock p
+                JOIN fleet_vehicles v USING(tenant,organization)
+                WHERE p.tenant=$1 AND v.id=$2 AND p.plate=$3 FOR UPDATE OF p`, [tenant,vehicle,plate]);
+            if (!row.length) return;
+            auto status = db.scopedQuery(tenant,`SELECT ` ~ stockStatus ~ `
+                FROM fleet_plate_stock p WHERE p.tenant=$1 AND p.plate=$2`,[tenant,plate]);
+            ok = work(row[0][0],status[0][0]);
+        });
+        return ok;
+    }
+
+    bool manageStock(string tenant, string vehicle, string plate, string action) {
+        if (action == "register")
+            return db.scopedQuery(tenant, `INSERT INTO fleet_plate_stock(tenant,organization,plate)
+                SELECT tenant,organization,$3 FROM fleet_vehicles WHERE tenant=$1 AND id=$2
+                ON CONFLICT DO NOTHING RETURNING plate`,[tenant,vehicle,plate]).length == 1;
+        return withPlate(tenant,vehicle,plate,(slot,status) {
+            if (status != (action=="enable" ? "disabled" : "available")) return false;
+            return db.scopedQuery(tenant,`UPDATE fleet_plate_stock SET active=$3::boolean
+                WHERE tenant=$1 AND slot=$2 RETURNING slot`,[tenant,slot,action=="enable" ? "true" : "false"]).length == 1;
+        });
+    }
+
     bool reserve(string tenant, string vehicle, Assignment a) {
-        return db.scopedQuery(tenant, `INSERT INTO fleet_assignments(tenant,id,slot,destination,starts,ends,drive_ref,drive_start,drive_end)
-            SELECT tenant,$3,slot,$4,$5::date,$6::date,$7,$8::time,$9::time
-            FROM fleet_vehicles WHERE tenant=$1 AND id=$2
-            ON CONFLICT DO NOTHING RETURNING id`, [tenant,vehicle,a.id,a.destination,a.starts,a.ends,
-            a.reference,a.reference.length ? a.begins : "00:00",a.reference.length ? a.until : "24:00"]).length == 1;
+        bool insertBooking(string slot, string status) {
+            if (status=="issued" || status=="disabled") return false;
+            return db.scopedQuery(tenant, `INSERT INTO fleet_assignments(tenant,id,slot,destination,starts,ends,
+                drive_ref,drive_start,drive_end,plate_slot)
+                SELECT tenant,$3,slot,$4,$5::date,$6::date,$7,$8::time,$9::time,nullif($10,'')::bigint
+                FROM fleet_vehicles WHERE tenant=$1 AND id=$2
+                ON CONFLICT DO NOTHING RETURNING id`, [tenant,vehicle,a.id,a.destination,a.starts,a.ends,
+                a.reference,a.reference.length ? a.begins : "00:00",a.reference.length ? a.until : "24:00",slot]).length == 1;
+        }
+        if (!a.plate.length) return insertBooking("","");
+        return withPlate(tenant,vehicle,a.plate,&insertBooking);
     }
 
     bool cancel(string tenant, string vehicle, string id, string destination) {
@@ -64,26 +116,36 @@ final class PostgresFleet : FleetStore {
     }
 
     bool dispatch(string tenant, string vehicle, string destination, string drive, PlateLoan loan) {
-        return db.scopedQuery(tenant, `WITH booking AS (
-            SELECT a.id,a.drive_ref FROM fleet_assignments a JOIN fleet_vehicles v USING(tenant,slot)
-            WHERE a.tenant=$1 AND v.id=$2 AND a.destination=$3 AND a.id=$4 AND a.drive_ref<>''
-              AND NOT a.cancelled AND a.loan_id IS NULL
-              AND tsrange(a.starts+a.drive_start,a.ends+a.drive_end,'[)') @> (statement_timestamp() AT TIME ZONE 'UTC')
-            FOR UPDATE OF a
-        ), issued AS (
-            INSERT INTO fleet_plate_loans(tenant,vehicle,id,plate,trip)
-            SELECT $1,$2,$5,$6,drive_ref FROM booking
-            ON CONFLICT DO NOTHING RETURNING id
-        )
-        UPDATE fleet_assignments a SET loan_id=issued.id FROM issued
-        WHERE a.tenant=$1 AND a.id=$4 RETURNING a.id`,
-            [tenant,vehicle,destination,drive,loan.id,loan.plate]).length == 1;
+        return withPlate(tenant,vehicle,loan.plate,(slot,status) {
+            if (status=="disabled" || status=="issued") return false;
+            return db.scopedQuery(tenant, `WITH booking AS (
+                SELECT a.id,a.drive_ref FROM fleet_assignments a JOIN fleet_vehicles v USING(tenant,slot)
+                WHERE a.tenant=$1 AND v.id=$2 AND a.destination=$3 AND a.id=$4 AND a.drive_ref<>''
+                  AND NOT a.cancelled AND a.loan_id IS NULL
+                  AND (a.plate_slot=$7::bigint OR (a.plate_slot IS NULL AND NOT EXISTS (
+                      SELECT 1 FROM fleet_assignments other WHERE other.tenant=$1 AND other.plate_slot=$7::bigint
+                        AND NOT other.cancelled AND other.loan_id IS NULL AND tsrange(other.starts+other.drive_start,other.ends+other.drive_end,'[)')
+                            && tsrange(a.starts+a.drive_start,a.ends+a.drive_end,'[)'))))
+                  AND tsrange(a.starts+a.drive_start,a.ends+a.drive_end,'[)') @> (statement_timestamp() AT TIME ZONE 'UTC')
+                FOR UPDATE OF a
+            ), issued AS (
+                INSERT INTO fleet_plate_loans(tenant,vehicle,id,plate,trip)
+                SELECT $1,$2,$5,$6,drive_ref FROM booking
+                ON CONFLICT DO NOTHING RETURNING id
+            )
+            UPDATE fleet_assignments a SET loan_id=issued.id FROM issued
+            WHERE a.tenant=$1 AND a.id=$4 RETURNING a.id`,
+                [tenant,vehicle,destination,drive,loan.id,loan.plate,slot]).length == 1;
+        });
     }
 
     bool issuePlate(string tenant, string vehicle, PlateLoan loan) {
-        return db.scopedQuery(tenant, `INSERT INTO fleet_plate_loans(tenant,vehicle,id,plate,trip)
-            VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
-            [tenant,vehicle,loan.id,loan.plate,loan.trip]).length == 1;
+        return withPlate(tenant,vehicle,loan.plate,(slot,status) {
+            if (status != "available") return false;
+            return db.scopedQuery(tenant, `INSERT INTO fleet_plate_loans(tenant,vehicle,id,plate,trip)
+                VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+                [tenant,vehicle,loan.id,loan.plate,loan.trip]).length == 1;
+        });
     }
 
     bool returnPlate(string tenant, string vehicle, string id) {

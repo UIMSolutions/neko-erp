@@ -17,7 +17,7 @@ organization bookings. Use the test drive booking below to link a loan to a rese
 
 ## Deployment and permissions
 
-Migrate PostgreSQL to 054 with the schema owner and reapply
+Migrate PostgreSQL to 055 with the schema owner and reapply
 `scripts/postgres-runtime-grants.sql` before using a restricted runtime.
 The fleet module requires PostgreSQL. SQLite returns HTTP 409 with
 `postgres_required`. The exclusion constraint uses built-in range types
@@ -55,7 +55,7 @@ Open Fleet, choose a vehicle in the availability panel and review the service
 list below it. The list shows the evaluation date in UTC. Reload to refresh.
 The owning organization's `fleet.vehicles.read` permission controls visibility.
 Grant `fleet.service.manage` in the same scope to create and finish entries.
-The module must be enabled. Schema 054 and updated runtime grants are required.
+The module must be enabled. Schema 055 and updated runtime grants are required.
 
 - Give an inspection a reference and due date. Record a pass or failure once.
   A failed inspection remains visible. Plan a separate follow-up when needed.
@@ -138,16 +138,29 @@ when completing a recurring entry.
 
 ## Dealer plates
 
-Select a vehicle, enter a dealer plate and optionally add a trip reference.
+Select a vehicle, choose an available dealer plate and optionally add a trip reference.
 Confirm issue and record the return when the plate comes back. Issue and
 return use the server clock in UTC. A loan stays open until explicitly
-returned. The plate number is entered directly without a separate stock
-register. The reference does not create a test drive or reservation.
+returned. The reference does not create a test drive or reservation.
 
 Grant both `fleet.vehicles.read` and `fleet.plates.manage` in the vehicle's
 organization. Service management alone grants no plate access. Check
 existing roles after migration and assign the new permission as needed.
 
+Schema 055 requires registration before issue, including for API clients.
+Migration imports distinct dealer plates from loan history, keeping all
+loans intact. The organization of the vehicle with the open loan takes
+priority, otherwise the most recent issue determines ownership. Review
+these assignments before rollout. Permanent vehicle plates are excluded.
+
+- POST `/plates/stock` with `{"vehicle":"<id>","plate":"B-06 123","action":"register"}`.
+  The selected vehicle determines the owning organization. All its
+  vehicles share the same inventory. Normalized plate numbers are unique
+  per tenant. Use `disable` to block an available plate and `enable` to
+  restore it. Open loans and pending reservations prevent disabling.
+- GET `/service?vehicle=<id>` returns `stock` for plate managers with
+  status `available`, `reserved`, `issued` or `disabled`. Only available
+  plates may be issued as direct loans because these have no fixed end.
 - POST `/plates` with `{"vehicle":"<id>","plate":"B-06 123","trip":"T-17"}`
   returns HTTP 201 and a loan `id`. The optional reference accepts up to
   80 UTF-8 bytes. Spaces and hyphens are removed from the plate. The
@@ -176,14 +189,21 @@ of every included day. Both use the same PostgreSQL exclusion constraint.
   Use a single UTC day, HH:MM and 1–80 UTF-8 bytes for the reference.
   The API accepts 24:00 as the end of day. Expired windows are rejected.
   Booking and cancellation use the same scopes as ordinary assignments.
+  Include `"plate":"B-06 123"` to reserve a registered plate for the same
+  window. This also requires `fleet.plates.manage`. Non-overlapping windows
+  can share a plate. A conflict rejects the entire booking. Cancellation
+  before handover releases both resources. Pending reservations expire
+  at the end of the window. An open loan blocks new reservations until
+  return, even if its scheduled window has ended.
 - GET `/assignments` lists matching bookings. Readers without scheduling
   permission for both organizations see only the occupied calendar dates.
   Refresh during the window to issue a plate from the booking.
 - POST `/drives/issue` with `{"vehicle":"<id>","destination":"depot","id":"<booking id>","plate":"B-06 123"}`.
   This requires scheduling permission and `fleet.plates.manage` on the
   vehicle. The server checks the current UTC window, locks the booking
-  and links the new loan to it atomically. The plate is allocated at
-  handover. There is no advance plate reservation.
+  and links the new loan to it atomically. Use the reserved plate if
+  selected. Otherwise supply a registered plate that is free during the
+  window. The actual handover always requires explicit issue.
 - Use the dealer plate return action to close the loan. The booking keeps
   its original time window and shows the returned status. Before issue,
   use `/cancel` to release the time slot. Once linked, a booking cannot be
